@@ -1,5 +1,7 @@
 import "server-only";
 
+import { BoundedBodyErrorV1, discardBodyV1, readBoundedUtf8BodyV1 } from "../server/custom-launch/bounded-utf8-body-v1";
+
 import { formatUnits } from "viem";
 
 import classicV2Manifest from "../../contracts/deployments/mainnet-classic-v2.json";
@@ -409,24 +411,22 @@ async function requestBitquery(
         signal: controller.signal,
       },
     );
-    if (!response.ok) throw new BitqueryLaunchCatalogError("transport");
-    const contentType = response.headers.get("content-type")?.toLowerCase();
-    const declaredLength = Number(response.headers.get("content-length") ?? "0");
-    if (
-      !contentType?.includes("application/json") ||
-      (Number.isFinite(declaredLength) && declaredLength > MAXIMUM_RESPONSE_BYTES)
-    ) {
-      throw new BitqueryLaunchCatalogError("response");
+    if (!response.ok) {
+      discardBodyV1(response);
+      throw new BitqueryLaunchCatalogError("transport");
     }
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    if (bytes.byteLength > MAXIMUM_RESPONSE_BYTES) {
+    if (!response.headers.get("content-type")?.toLowerCase().includes("application/json")) {
+      discardBodyV1(response);
       throw new BitqueryLaunchCatalogError("response");
     }
     let payload: unknown;
     try {
-      payload = JSON.parse(new TextDecoder().decode(bytes));
-    } catch {
-      throw new BitqueryLaunchCatalogError("response");
+      payload = JSON.parse(await readBoundedUtf8BodyV1(response, MAXIMUM_RESPONSE_BYTES, {
+        signal: controller.signal, timeoutMs: REQUEST_TIMEOUT_MS,
+      }));
+    } catch (error) {
+      if (error instanceof SyntaxError || error instanceof BoundedBodyErrorV1 && (error.code === "too-large" || error.code === "invalid-utf8")) throw new BitqueryLaunchCatalogError("response");
+      throw error;
     }
     const envelope = record(payload);
     const data = record(envelope?.data);

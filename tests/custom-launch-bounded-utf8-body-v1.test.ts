@@ -35,6 +35,14 @@ describe("bounded UTF-8 body reads", () => {
     expect(response.body?.locked).toBe(false);
   });
 
+  it("rejects a malformed declared length before reading the body", async () => {
+    const { response, pull, cancel } = stream([Uint8Array.of(65)]);
+    response.headers.set("content-length", "1.5");
+    await expect(readBoundedUtf8BodyV1(response, 8)).rejects.toMatchObject({ code: "too-large" });
+    expect(pull).not.toHaveBeenCalled();
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+
   it.each(["header", "stream"])("does not wait on stuck cancellation after a %s limit", async (mode) => {
     const cancel = vi.fn(() => new Promise<void>(() => undefined));
     const { response, pull } = stream([new Uint8Array(9)], cancel);

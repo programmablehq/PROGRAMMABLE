@@ -491,12 +491,9 @@ describe("strict lightweight Bitquery FDV ranking", () => {
 
   it("does not relabel an unknown response-body failure as transport", async () => {
     const programmingError = new Error("unexpected body failure");
-    const response = {
-      ok: true,
-      status: 200,
-      headers: new Headers({ "Content-Type": "application/json" }),
-      arrayBuffer: vi.fn().mockRejectedValue(programmingError),
-    } as unknown as Response;
+    const response = new Response(new ReadableStream<Uint8Array>({
+      pull(controller) { controller.error(programmingError); },
+    }), { headers: { "Content-Type": "application/json" } });
 
     await expect(readBitqueryTokenFdvRankingStrictV1([IDENTITY], {
       fetchImpl: vi.fn().mockResolvedValue(response),

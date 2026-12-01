@@ -71,6 +71,20 @@ describe("bounded swap route recovery", () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(vi.getTimerCount()).toBe(0);
   });
+  it("stops reading the token response when the user changes coins", async () => {
+    const controller = new AbortController();
+    let firstRead!: () => void;
+    const reading = new Promise<void>(resolve => { firstRead = resolve; });
+    const cancel = vi.fn();
+    const body = new ReadableStream<Uint8Array>({ pull: firstRead, cancel }, { highWaterMark: 0 });
+    fetcher.mockResolvedValueOnce(new Response(body, { headers: { "content-type": "application/json" } }));
+    const result = expect(fetchSwapToken({ ...input, signal: controller.signal })).rejects.toMatchObject({ name: "AbortError" });
+    await reading;
+    controller.abort();
+    await result;
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
   it("does not start a lookup that is already cancelled", async () => {
     await expect(fetchSwapToken({ ...input, signal: AbortSignal.abort() })).rejects.toMatchObject({ name: "AbortError" });
     expect(fetcher).not.toHaveBeenCalled();

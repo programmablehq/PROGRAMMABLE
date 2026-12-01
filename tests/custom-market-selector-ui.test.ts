@@ -48,13 +48,13 @@ describe("Custom market selector UI", () => {
 
   it("keeps the wallet review bound to the canonical pair and exact route", () => {
     expect(tradeSource).toContain(
-      "<dt>Base / quote</dt><dd>{customMarketLabel(activeMarket)}</dd>",
+      "<dt>Base / quote</dt><dd>{review.marketLabel}</dd>",
     );
     expect(tradeSource).toContain(
       "<dt>Market ID</dt><dd>{review.request.marketId}</dd>",
     );
     expect(tradeSource).toContain(
-      "<dt>Trade direction</dt><dd>{inputSymbol} → {outputSymbol}</dd>",
+      "<dt>Trade direction</dt><dd>{review.inputSymbol} → {review.outputSymbol}</dd>",
     );
     expect(tradeSource).toContain(
       "Route binding: {review.request.tradeCapabilityBindingHash}",

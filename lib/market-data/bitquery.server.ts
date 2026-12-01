@@ -1,5 +1,7 @@
 import "server-only";
 
+import { BoundedBodyErrorV1, discardBodyV1, readBoundedUtf8BodyV1 } from "../server/custom-launch/bounded-utf8-body-v1";
+
 import { unstable_cache } from "next/cache";
 
 import {
@@ -1287,6 +1289,7 @@ async function executeBitqueryGraphql(
       throw error;
     }
     if (!response.ok) {
+      discardBodyV1(response);
       const category = response.status === 401 || response.status === 403
         ? "configuration" as const
         : response.status === 408 || response.status === 425 ||
@@ -1300,40 +1303,32 @@ async function executeBitqueryGraphql(
         response.status,
       );
     }
-    const declared = Number(response.headers.get("content-length") ?? "0");
-    if (Number.isFinite(declared) && declared > MAXIMUM_RESPONSE_BYTES) {
-      throw new BitqueryMarketDataError(
-        "response",
-        "unspecified",
-        "body-too-large",
-      );
-    }
     if (!response.headers.get("content-type")?.toLowerCase().includes(
       "application/json",
     )) {
+      discardBodyV1(response);
       throw new BitqueryMarketDataError(
         "response",
         "unspecified",
         "invalid-content-type",
       );
     }
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    if (bytes.byteLength > MAXIMUM_RESPONSE_BYTES) {
-      throw new BitqueryMarketDataError(
-        "response",
-        "unspecified",
-        "body-too-large",
-      );
-    }
     let payload: unknown;
     try {
-      payload = JSON.parse(new TextDecoder().decode(bytes));
-    } catch {
-      throw new BitqueryMarketDataError(
-        "response",
-        "unspecified",
-        "invalid-json",
-      );
+      payload = JSON.parse(await readBoundedUtf8BodyV1(response, MAXIMUM_RESPONSE_BYTES, {
+        signal: controller.signal, timeoutMs: REQUEST_TIMEOUT_MS,
+      }));
+    } catch (error) {
+      if (error instanceof SyntaxError || error instanceof BoundedBodyErrorV1 && error.code === "invalid-utf8") {
+        throw new BitqueryMarketDataError("response", "unspecified", "invalid-json");
+      }
+      if (error instanceof BoundedBodyErrorV1 && error.code === "too-large") {
+        throw new BitqueryMarketDataError("response", "unspecified", "body-too-large");
+      }
+      if (error instanceof BoundedBodyErrorV1) {
+        throw new BitqueryMarketDataError("transport", "unspecified", "request-transport");
+      }
+      throw error;
     }
     const envelope = record(payload);
     const data = record(envelope?.data);

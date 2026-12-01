@@ -2,6 +2,7 @@
 
 import { createPublicClient, encodeAbiParameters, getAddress, http, isAddress, sha256, type Address, type Hex } from "viem";
 import { mainnet } from "viem/chains";
+import { BoundedBodyErrorV1, discardBodyV1, readBoundedUtf8BodyV1 } from "../bounded-utf8-body-v1";
 import type { PreparedTransaction } from "@/lib/prepared-transaction";
 import { parseModuleModeAvailability } from "@/lib/module-mode/native-catalog";
 import { parseModuleEngineAvailability } from "@/lib/module-engine/catalog";
@@ -121,16 +122,27 @@ class SwapHttpError extends SwapUnavailableError {
   constructor(message: string, code: string | undefined, readonly status: number) { super(message, code); }
 }
 
-async function jsonResponse(response: Response): Promise<unknown> {
-  if (response.redirected) throw new SwapUnavailableError("The swap service is temporarily unavailable. Try again.");
+async function jsonResponse(response: Response, signal?: AbortSignal): Promise<unknown> {
+  if (response.redirected) {
+    discardBodyV1(response);
+    throw new SwapUnavailableError("The swap service is temporarily unavailable. Try again.");
+  }
   if (response.headers.get("content-type")?.split(";", 1)[0] !== "application/json") {
+    discardBodyV1(response);
     if (!response.ok) throw new SwapHttpError("The swap service is temporarily unavailable. Try again.", undefined, response.status);
     throw new SwapUnavailableError("The swap service is temporarily unavailable. Try again.");
   }
-  if (Number(response.headers.get("content-length") ?? 0) > 2_097_152) throw new SwapUnavailableError("The swap response is invalid.");
-  const text = await response.text();
-  if (new TextEncoder().encode(text).length > 2_097_152) throw new SwapUnavailableError("The swap response is invalid.");
-  const body: unknown = JSON.parse(text);
+  let body: unknown;
+  try {
+    body = JSON.parse(await readBoundedUtf8BodyV1(response, 2_097_152, { signal, timeoutMs: 30_000 }));
+  } catch (error) {
+    signal?.throwIfAborted();
+    if (error instanceof SyntaxError || error instanceof BoundedBodyErrorV1
+      && (error.code === "invalid-utf8" || error.code === "too-large")) {
+      throw new SwapUnavailableError("The swap response is invalid.");
+    }
+    throw error;
+  }
   if (!response.ok) throw new SwapHttpError(object(body) && typeof body.error === "string" && body.error.length <= 512 ? body.error : "The swap service is temporarily unavailable. Try again.", object(body) && typeof body.code === "string" ? body.code : undefined, response.status);
   return body;
 }
@@ -161,7 +173,7 @@ export async function fetchSwapToken(input: { address: string; chainId?: SwapCha
       continue;
     }
     let body: unknown;
-    try { body = await jsonResponse(response); }
+    try { body = await jsonResponse(response, input.signal); }
     catch (error) {
       const transient = error instanceof SwapHttpError && [408, 429, 500, 502, 503, 504].includes(error.status)
         && ["SWAP_UNAVAILABLE", "ROUTE_UNAVAILABLE", "INDEX_UNAVAILABLE", "TOKEN_METADATA_UNAVAILABLE", "TRADE_ANALYSIS_PENDING"].includes(error.code);

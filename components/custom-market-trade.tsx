@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState, type FormEvent } from "react";
+import { useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { formatUnits, getAddress, parseUnits, type Address, type Hex } from "viem";
 
 import type {
@@ -97,10 +97,12 @@ function preferredCustomTradeSide(
 function CustomMarketSelector({
   markets,
   value,
+  disabled,
   onChange,
 }: {
   markets: readonly CustomMarket[];
   value: string;
+  disabled: boolean;
   onChange(nextMarketId: string): void;
 }) {
   const groupName = useId();
@@ -120,7 +122,7 @@ function CustomMarketSelector({
   }
 
   return (
-    <fieldset className={styles.customMarketSelect}>
+    <fieldset className={styles.customMarketSelect} disabled={disabled}>
       <legend>Supported market</legend>
       <div className={styles.customMarketOptions}>
         {markets.map((market) => {
@@ -183,11 +185,16 @@ export function CustomMarketTrade({
     ),
   );
   const [pending, setPending] = useState(false);
+  const operationInProgress = useRef(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [review, setReview] = useState<Readonly<{
     request: CustomMarketTradeRequestV1;
     preparation: CustomMarketTradePreparationV1;
+    marketLabel: string;
+    inputSymbol: string;
+    outputSymbol: string;
+    outputDecimals: number;
   }> | null>(null);
   const amountId = useId();
   const slippageId = useId();
@@ -213,7 +220,8 @@ export function CustomMarketTrade({
   const outputSymbol = assetLabel(outputAsset);
 
   async function applyMax() {
-    if (!owner || inputDecimals === undefined) return;
+    if (operationInProgress.current || !owner || inputDecimals === undefined) return;
+    operationInProgress.current = true;
     setPending(true);
     setError("");
     try {
@@ -236,12 +244,14 @@ export function CustomMarketTrade({
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Balance unavailable");
     } finally {
+      operationInProgress.current = false;
       setPending(false);
     }
   }
 
   async function prepare(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
+    if (operationInProgress.current || review) return;
     if (!owner) {
       onConnect();
       return;
@@ -290,6 +300,7 @@ export function CustomMarketTrade({
         activeCapability.deadlinePolicy.maximumHorizonSeconds,
       )),
     };
+    operationInProgress.current = true;
     setPending(true);
     setError("");
     setMessage("");
@@ -312,22 +323,31 @@ export function CustomMarketTrade({
         capability: activeCapability,
         nowSeconds: now,
       });
-      setReview({ request, preparation });
+      setReview({ request, preparation, marketLabel: customMarketLabel(activeMarket), inputSymbol, outputSymbol, outputDecimals });
     } catch (caught) {
       setError(caught instanceof Error
         ? caught.message : "This trade could not be prepared");
     } finally {
+      operationInProgress.current = false;
       setPending(false);
     }
   }
 
   async function confirm() {
-    if (review === null) return;
+    if (review === null || operationInProgress.current) return;
     if (owner === null || getAddress(owner) !== getAddress(review.request.owner)) {
       setReview(null);
       setError("The connected wallet changed. Prepare the trade again for the current wallet");
       return;
     }
+    if (chainId !== review.request.chainId || project.customProjectId !== review.request.projectId
+      || activeMarket.marketId !== review.request.marketId
+      || activeCapability.tradeCapabilityBindingHash !== review.request.tradeCapabilityBindingHash) {
+      setReview(null);
+      setError("The market changed. Prepare the trade again.");
+      return;
+    }
+    operationInProgress.current = true;
     setPending(true);
     setError("");
     try {
@@ -338,11 +358,12 @@ export function CustomMarketTrade({
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "The transaction was not submitted");
     } finally {
+      operationInProgress.current = false;
       setPending(false);
     }
   }
 
-  if (review !== null && outputDecimals !== undefined) {
+  if (review !== null) {
     return (
       <div className={styles.tradeForm} aria-busy={pending}>
         <div className={styles.customTradeReviewHeader}>
@@ -350,13 +371,13 @@ export function CustomMarketTrade({
           <h2>{review.preparation.status === "ready" ? "Review swap" : "Review approval"}</h2>
         </div>
         <dl className={styles.tradeFacts}>
-          <div><dt>Base / quote</dt><dd>{customMarketLabel(activeMarket)}</dd></div>
+          <div><dt>Base / quote</dt><dd>{review.marketLabel}</dd></div>
           <div><dt>Market ID</dt><dd>{review.request.marketId}</dd></div>
-          <div><dt>Trade direction</dt><dd>{inputSymbol} → {outputSymbol}</dd></div>
+          <div><dt>Trade direction</dt><dd>{review.inputSymbol} → {review.outputSymbol}</dd></div>
           <div><dt>Minimum received</dt><dd>{displayAmount(
             review.preparation.quote.amountOutMinimum,
-            outputDecimals,
-            outputSymbol,
+            review.outputDecimals,
+            review.outputSymbol,
           )}</dd></div>
           <div><dt>Recipient</dt><dd>{review.preparation.recipient.slice(0, 6)}…{review.preparation.recipient.slice(-4)}</dd></div>
         </dl>
@@ -388,6 +409,7 @@ export function CustomMarketTrade({
       <CustomMarketSelector
         markets={tradableMarkets}
         value={marketId}
+        disabled={pending}
         onChange={(nextMarketId) => {
           const nextCapability = tradableMarkets.find(
             (candidate) => candidate.marketId === nextMarketId,
@@ -419,6 +441,7 @@ export function CustomMarketTrade({
             <button
               className={`${styles.sideButton} ${side === candidate ? styles.sideButtonSelected : ""}`}
               type="button"
+              disabled={pending}
               aria-pressed={side === candidate}
               key={candidate}
               onClick={() => {
@@ -438,7 +461,7 @@ export function CustomMarketTrade({
           <button className={styles.maxButton} type="button" disabled={!owner || pending || inputDecimals === undefined} onClick={() => void applyMax()}>Max</button>
         </div>
         <div className={styles.amountInputRow}>
-          <input id={amountId} className={styles.amountInput} inputMode="decimal" autoComplete="off" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0" aria-describedby={error ? errorId : undefined} />
+          <input id={amountId} disabled={pending} className={styles.amountInput} inputMode="decimal" autoComplete="off" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0" aria-describedby={error ? errorId : undefined} />
           <span className={styles.asset}>{inputSymbol}</span>
         </div>
       </div>
@@ -447,7 +470,7 @@ export function CustomMarketTrade({
         <div>
           <dt><label htmlFor={slippageId}>Max slippage</label></dt>
           <dd className={styles.slippageControl}>
-            <input id={slippageId} inputMode="decimal" value={slippage} onChange={(event) => setSlippage(event.target.value)} />
+            <input id={slippageId} disabled={pending} inputMode="decimal" value={slippage} onChange={(event) => setSlippage(event.target.value)} />
             <span aria-hidden="true">%</span>
           </dd>
         </div>
