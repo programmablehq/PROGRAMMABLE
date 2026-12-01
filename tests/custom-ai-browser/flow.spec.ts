@@ -215,7 +215,14 @@ test("a selected rule is sent with the exact saved source and survives a failed 
   await page.getByText("Edit a rule",{exact:true}).click();
   await page.getByRole("button",{name:"Edit rule: 10% declines to 1% over ten minutes",exact:true}).click();
   await expect(page.getByRole("textbox",{name:"Describe your change to this rule"})).toBeFocused();
-  await box.fill("Start at 8% instead.");await box.press("Escape");
+  await box.fill("Start at 8% instead.");
+  await box.dispatchEvent("keydown", { key: "Escape", isComposing: true });
+  await expect(page.locator("#custom-ai-edit-scope")).toBeVisible();
+  const handledByChat = await box.evaluate(element => !element.dispatchEvent(new KeyboardEvent("keydown", {
+    key: "Enter", keyCode: 229, bubbles: true, cancelable: true,
+  })));
+  expect(handledByChat).toBe(false);
+  await box.press("Escape");
   await expect(page.getByRole("textbox",{name:"Describe your coin or ask a question"})).toBeFocused();
   await expect(box).toHaveValue("Start at 8% instead.");expect(requests).toHaveLength(1);
   await page.getByRole("button",{name:"Edit rule: 10% declines to 1% over ten minutes",exact:true}).click();

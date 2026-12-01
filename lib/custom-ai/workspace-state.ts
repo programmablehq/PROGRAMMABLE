@@ -2,6 +2,11 @@ import type { ChatProgress } from "./types";
 
 export const CHAT_MESSAGE_LIMIT = 8_000;
 
+export function isInputMethodKey(event: Pick<KeyboardEvent, "isComposing" | "keyCode">) {
+  // Some browsers deliver the final keydown after compositionend, with keyCode 229.
+  return event.isComposing || event.keyCode === 229;
+}
+
 export function pastedMessageFits(input: string, paste: string, start: number, end: number) {
   return input.length - (end - start) + paste.length <= CHAT_MESSAGE_LIMIT;
 }
