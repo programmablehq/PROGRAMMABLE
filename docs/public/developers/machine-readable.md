@@ -22,7 +22,7 @@ Start with [product discovery](https://programmable.market/.well-known/programma
 | Custom Launch on HyperEVM | [HyperEVM capabilities](https://api.programmable.market/v4/chains/999/capabilities), [readiness](https://api.programmable.market/v4/chains/999/readiness) and [OpenAPI](https://raw.githubusercontent.com/programmablehq/PROGRAMMABLE/production/public/openapi/hyperevm-custom-launch-v1.1.json) |
 | Custom Launch on Elysium | [Elysium capabilities](https://api.programmable.market/v4/chains/99901/capabilities), [readiness](https://api.programmable.market/v4/chains/99901/readiness) and [OpenAPI](https://raw.githubusercontent.com/programmablehq/PROGRAMMABLE/production/public/openapi/elysium-custom-launch-v1.1.json) |
 
-The [Custom Launch guide](custom-launch.md) explains authentication, preparation, wallet confirmation and errors. The [versioned agent reference](https://github.com/programmablehq/PROGRAMMABLE/blob/production/public/developers/custom-launch-api-v1.md) retains exact commands and compatibility details.
+The [Custom Launch guide](custom-launch.md) explains authentication, preparation, wallet confirmation and errors. The [versioned agent reference](https://raw.githubusercontent.com/programmablehq/PROGRAMMABLE/production/public/developers/custom-launch-api-v1.md) retains exact commands and compatibility details.
 
 Partner roots and subkeys follow `customLaunchApi.partnerCredentials`, including chain grants, scopes and launch history. API keys never sign or broadcast. Version availability and request eligibility must both be checked before a wallet handoff.
 
