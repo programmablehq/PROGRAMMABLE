@@ -34,7 +34,7 @@ import { ProductPlan } from "./product-plan";
 import { restoredProductBlueprint, type ProductBlueprint } from "@/lib/custom-ai/product/blueprint";
 import { ProjectSource } from "./project-source";
 import { builderChain } from "@/lib/custom-ai/execution-routing";
-import { CHAT_MESSAGE_LIMIT, pastedMessageFits, workspaceState } from "@/lib/custom-ai/workspace-state";
+import { CHAT_MESSAGE_LIMIT, isInputMethodKey, pastedMessageFits, workspaceState } from "@/lib/custom-ai/workspace-state";
 import { SessionLoading } from "./session-loading";
 import { CONTINUE_SAVED_BUILD } from "@/lib/custom-ai/build-command";
 import { ChatProgressIndicator } from "./chat-progress";
@@ -761,8 +761,9 @@ function CustomAISession({ owner, headers: sessionHeaders, localPreview, general
             }
           }}
           onKeyDown={event => {
+            if (isInputMethodKey(event.nativeEvent)) return;
             if(event.key === "Escape" && editTarget && !busy && !recoveryRequest && !switchingCoin && restored && !launchLocked) {event.preventDefault();setEditTarget(undefined);return;}
-            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+            if (event.key === "Enter" && !event.shiftKey) {
               event.preventDefault(); void send();
             }
           }} />

@@ -230,7 +230,12 @@ test("keeps the message without starting work when the allowance is exhausted",a
  await page.route("**/api/custom-ai/usage",route=>route.fulfill({json:{available:false,active:0,hourly:{used:25,limit:25,remaining:0,resetsAt:Date.now()+60000},daily:{used:25,limit:100,remaining:75,resetsAt:Date.now()+60000},resumesAt:Date.now()+60000}}));
  await page.goto(origin);await page.getByRole("button",{name:"New project",exact:true}).click();let posts=0;
  page.on("request",request=>{if(request.method()==="POST"&&request.url().endsWith("/platform/runs"))posts++;});
- const input=page.getByRole("textbox",{name:"Message your project"});await input.fill("Keep my requested change.");await page.getByRole("button",{name:"Send",exact:true}).click();
+ const input=page.getByRole("textbox",{name:"Message your project"});await input.fill("Keep my requested change.");
+ const handledByChat = await input.evaluate(element => !element.dispatchEvent(new KeyboardEvent("keydown", {
+   key: "Enter", keyCode: 229, bubbles: true, cancelable: true,
+ })));
+ expect(handledByChat).toBe(false);
+ await page.getByRole("button",{name:"Send",exact:true}).click();
  await expect(page.getByRole("alert")).toContainText("allowance");expect(posts).toBe(0);await expect(input).toHaveValue("Keep my requested change.");
 });
 test("retries the same reservation after a lost response without reading a reduced allowance",async({page,request})=>{

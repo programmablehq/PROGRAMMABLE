@@ -5,6 +5,7 @@ import {AIRequestError,aiRequest,type AISessionHeaders} from "@/lib/custom-ai/cl
 import type {AIUsage} from "@/lib/custom-ai/types";
 import type {ConversationItem,ConversationPage} from "@/lib/custom-ai/conversation";
 import {readDraftCache,writeDraftCache} from "@/lib/custom-ai/draft-cache";
+import { isInputMethodKey } from "@/lib/custom-ai/workspace-state";
 import {containsInlineCredential} from "@/lib/custom-ai/platform/secret-input";
 import {MessageContent} from "../message-content";
 import {platformAPI,isActiveRun} from "./api";
@@ -335,7 +336,12 @@ export default function ProjectWorkspace({account,headers,onLegacy,onProject,bef
                 <textarea ref={composer} id="platform-prompt" value={input} maxLength={24000} disabled={!ready||busy} aria-invalid={Boolean(error&&containsInlineCredential(input))}
                   aria-describedby={draftSuggestionBlocked ? "platform-prompt-help" : undefined}
                   onChange={event => {setDraftSuggestionBlocked(false);setInput(event.target.value);}}
-                  onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();void submit();}}} placeholder="Tell me what you want to build or change…"/>
+                  onKeyDown={event => {
+                    if (event.key === "Enter" && !event.shiftKey && !isInputMethodKey(event.nativeEvent)) {
+                      event.preventDefault();
+                      void submit();
+                    }
+                  }} placeholder="Tell me what you want to build or change…"/>
                 <footer><label><span className={styles.srOnly}>Work mode</span><select aria-label="Work mode" value={operation} disabled={busy||Boolean(active)||hasPending} onChange={event=>setOperation(event.target.value as ProjectRun["operation"])}><option value="build">Build</option><option value="plan">Discuss</option><option value="test">Check</option><option value="deploy">Publish</option></select></label><button type="submit" aria-label="Send" className={styles.primary} disabled={!ready||busy||Boolean(active)||Boolean(syncingRun)||locked||!input.trim()}><ArrowUp size={16} aria-hidden="true"/>{busy?"Sending…":"Send"}</button></footer>
                 {operation==="build"&&<label className={styles.previewPreference}><input type="checkbox" checked={previewAfterBuild} disabled={busy||Boolean(active)||hasPending} onChange={event=>setPreviewAfterBuild(event.target.checked)}/>Preview apps after successful checks</label>}
                 <small id="platform-prompt-help" aria-live="polite">
