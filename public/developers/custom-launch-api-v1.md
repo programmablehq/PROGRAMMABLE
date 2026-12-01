@@ -303,9 +303,7 @@ machine-readable remediation catalog:
 the pinned CLI release are the complete public integration path. There is no project allowlist or private approval
 step.
 
-Fetch public `GET https://api.programmable.market/v3/capabilities`, then use the exact state machine
-`pack -> validate --remote -> submit -> status --watch --until authorized -> wallet -> status --watch --until
-finalized`. `validate --remote` first repeats local byte-identical
+Fetch public `GET https://api.programmable.market/v3/capabilities`, then pack, validate and submit the Ethereum request. Read its status once with the returned ID. Follow the review and start actions in [Status and wallet handoff](#status-and-wallet-handoff) before watching for authorization. After the controller broadcasts the transaction, watch the same ID for finality. `validate --remote` first repeats local byte-identical
 validation and then posts those same bytes to Bearer-authenticated `POST /v3/custom-launches/preflight`. The preflight
 uses scope `custom-launch:create`, consumes no launch-creation quota, allocates no nonce, persists no launch, requires a
 later wallet signature and never broadcasts. `quotaConsumed: false` does not mean the HTTP call is unmetered: its
@@ -451,7 +449,9 @@ an audit, universal compatibility statement or safety guarantee.
 
 ## Install the public CLI
 
-Use Node.js 24.14.0 or later in the 24.x series. Download the published [CLI 4.4.3 release](https://github.com/programmablehq/PROGRAMMABLE/releases/tag/programmable-launch-v4.4.3) and verify the tarball before installing it. These commands use a POSIX shell and the GitHub CLI.
+Use Node.js 24.14.0 or later in the 24.x series. Download the published [CLI 4.4.3 release](https://github.com/programmablehq/PROGRAMMABLE/releases/tag/programmable-launch-v4.4.3) and verify the tarball before installing it. Both examples use the GitHub CLI. Choose the commands for your shell.
+
+### POSIX shell
 
 ```sh
 (
@@ -466,16 +466,47 @@ Use Node.js 24.14.0 or later in the 24.x series. Download the published [CLI 4.4
 )
 ```
 
+### Windows PowerShell
+
+Open an empty directory and run this block. It checks the release checksum and GitHub attestation before installing the package.
+
+```powershell
+& {
+  $ErrorActionPreference = 'Stop'
+  $repo = 'programmablehq/PROGRAMMABLE'
+  $archive = 'programmable-launch-4.4.3.tgz'
+  gh release download programmable-launch-v4.4.3 --repo $repo --pattern "$archive*"
+  if ($LASTEXITCODE -ne 0) { throw 'Release download failed.' }
+
+  $expected = (Get-Content -Raw -LiteralPath "$archive.sha256").Trim()
+  $digest = (Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash.ToLowerInvariant()
+  if ($expected -cne "$digest  $archive") { throw 'Release checksum mismatch.' }
+
+  gh attestation verify $archive --repo $repo --signer-workflow "$repo/.github/workflows/release-programmable-launch.yml"
+  if ($LASTEXITCODE -ne 0) { throw 'Release attestation failed.' }
+
+  $npm = Get-Command npm -CommandType Application | Select-Object -First 1
+  & $npm.Path install --global "./$archive"
+  if ($LASTEXITCODE -ne 0) { throw 'CLI installation failed.' }
+  $cli = Get-Command programmable-launch -CommandType Application | Select-Object -First 1
+  & $cli.Path --version
+}
+```
+
+### First Ethereum request
+
 The version command prints `4.4.3`. For a fresh Ethereum pack, omit `profileVersion` so the CLI selects `profile.profileVersion` from [live capabilities](https://api.programmable.market/v3/capabilities). Keep the original bytes and profile when retrying an existing request.
 
-The following commands prepare, submit and check a launch.
+Use the launch ID from the submit response in the last command.
 
 ```sh
 programmable-launch pack --config programmable-launch.config.json --output launch.json
 programmable-launch validate launch.json --config programmable-launch.config.json --remote
 programmable-launch submit launch.json --config programmable-launch.config.json
-programmable-launch status REQUEST_UUID --watch --until authorized
+programmable-launch status REQUEST_UUID
 ```
+
+Read `resource.manualReview` and follow [Status and wallet handoff](#status-and-wallet-handoff) for the next action.
 
 `pack` derives the sorted manifest, source descriptor, ABI encoded arguments, graph, target locators, CREATE2
 predictions, evidence digests, canonical hashes and exact source verification bundle from exact source, Standard JSON,
@@ -594,7 +625,15 @@ idempotent replay is resolved before admission and consumes no additional capaci
 
 ## Status and wallet handoff
 
-V3 is the CLI default. Read one resource with:
+Use the returned Ethereum launch ID for a single V3 status read.
+
+```sh
+programmable-launch status REQUEST_UUID
+```
+
+Read `resource.manualReview`. While the review is pending, keep the original ID. An integration polling `GET /v3/custom-launches/{launchId}` should respect `Retry-After`. When the API returns `Programmable-Next-Action: start_launch`, the controller starts the approved launch when ready. CLI 4.4.3 can otherwise keep waiting for a wallet action. [Review timing and the controller start step](https://github.com/programmablehq/PROGRAMMABLE/blob/production/public/developers/custom-launch-recovery-v1.md#checking-an-ethereum-review-from-the-cli)
+
+Once the controller has started the launch, this command watches the same request for the wallet handoff.
 
 ```sh
 programmable-launch status REQUEST_UUID --watch --until authorized
