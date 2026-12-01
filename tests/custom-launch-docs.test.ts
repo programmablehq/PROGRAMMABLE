@@ -28,7 +28,7 @@ const machineReadableGuide = read(
 describe("Custom Launch API documentation", () => {
   it("links the human guide to the workflow and complete versioned reference", () => {
     expect(gitBookGuide).toContain("custom-launch-quickstart.md");
-    expect(gitBookGuide).toContain("https://programmable.market/developers/custom-launch-api-v1.md");
+    expect(gitBookGuide).toContain("https://raw.githubusercontent.com/programmablehq/PROGRAMMABLE/production/public/developers/custom-launch-api-v1.md");
     expect(gitBookGuide).toContain("custom-launch:create");
     expect(gitBookGuide).toContain("custom-launch:read");
     expect(gitBookGuide).toContain("publicAuthorization");
