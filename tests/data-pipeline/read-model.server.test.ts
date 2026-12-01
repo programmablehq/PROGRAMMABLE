@@ -1,4 +1,4 @@
-import { rootCertificates } from "node:tls";
+import { TEST_CA } from "../fixtures/current-root-ca";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -54,7 +54,7 @@ function clearReadModelEnvironment() {
 function enableRemoteReadModel() {
   vi.stubEnv("INDEXED_EXPLORE_LIST_READS_ENABLED", "true");
   vi.stubEnv("PROGRAMMABLE_API_READER_DATABASE_URL", REMOTE_DATABASE_URL);
-  vi.stubEnv("PROGRAMMABLE_POSTGRES_SSL_CA_PEM", rootCertificates[0]!);
+  vi.stubEnv("PROGRAMMABLE_POSTGRES_SSL_CA_PEM", TEST_CA);
 }
 
 describe("server read-model singleton", () => {
@@ -129,7 +129,7 @@ describe("server read-model singleton", () => {
   it("constructs the private reader for an authenticated probe while route flags stay off", async () => {
     await expect(getServerReadModel()).resolves.toBeNull();
     vi.stubEnv("PROGRAMMABLE_API_READER_DATABASE_URL", REMOTE_DATABASE_URL);
-    vi.stubEnv("PROGRAMMABLE_POSTGRES_SSL_CA_PEM", rootCertificates[0]!);
+    vi.stubEnv("PROGRAMMABLE_POSTGRES_SSL_CA_PEM", TEST_CA);
 
     const model = await getServerReadModel({ required: true });
 
@@ -154,7 +154,7 @@ describe("server read-model singleton", () => {
       expect(postgresMocks.createPostgresExecutor).toHaveBeenCalledWith(
         expect.objectContaining({
           connectionString: REMOTE_DATABASE_URL,
-          sslCaPem: rootCertificates[0],
+          sslCaPem: TEST_CA,
           maxConnections: 2,
           connectTimeoutMs: 1_000,
           idleTimeoutMs: 5_000,

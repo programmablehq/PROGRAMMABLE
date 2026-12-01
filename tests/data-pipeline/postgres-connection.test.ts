@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { rootCertificates } from "node:tls";
+import { TEST_CA } from "../fixtures/current-root-ca";
 
 vi.mock("server-only", () => ({}));
 
@@ -13,7 +13,6 @@ import {
   postgresJson,
 } from "../../lib/data-pipeline/postgres";
 
-const TEST_CA = rootCertificates[0]!;
 
 describe("Postgres connection boundary", () => {
   it("requires certificate and hostname verification for every remote database", () => {
