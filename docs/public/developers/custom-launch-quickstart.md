@@ -16,6 +16,21 @@ Choose the guide for your network. Each uses an API key for preparation and stat
 
 Check the chosen network's live capabilities before preparing a request. Request schemas, deployment bindings, gas currency and finality rules are specific to that network.
 
+## Submit with the launch CLI
+
+On Ethereum, Base, HyperEVM and Elysium, set `chainId` in `programmable-launch.config.json` before packing. The CLI reads the submission network from the packed request. Print its chain ID and check it against the table above before you submit. [Launch CLI 4.4.3](https://github.com/programmablehq/PROGRAMMABLE/releases/tag/programmable-launch-v4.4.3)
+
+```sh
+programmable-launch pack --config programmable-launch.config.json --output launch.json
+node -p "require('./launch.json').chainId"
+programmable-launch validate launch.json --config programmable-launch.config.json --remote
+programmable-launch submit launch.json --config programmable-launch.config.json
+```
+
+Save the returned launch ID. For Ethereum, run `programmable-launch status <launch-id>`. For Base, HyperEVM or Elysium, add `--chain-id 8453`, `--chain-id 999` or `--chain-id 99901` respectively.
+
+For a new Robinhood launch, use the Plan API below. To look up an existing request created with the older Robinhood CLI, run `programmable-launch status <launch-id> --api-version 4 --chain-id 4663`.
+
 ## Robinhood Custom Launch Plans
 
 New Robinhood Custom Launches use the [Custom Launch Plan guide](https://api.programmable.market/v4/chains/4663/custom-launch-contract/guide.md). Your agent prepares the plan through the API. Your controller wallet reviews and signs the prepared transaction.
