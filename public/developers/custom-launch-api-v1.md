@@ -285,11 +285,13 @@ Provider source verification starts after `finalized` and remains independent. F
 indexing, third-party indexing, trading readiness, publication and public announcements are separate outcomes. The
 deployed V4 routes and source candidate prove neither public write activation nor any of those independent outcomes.
 
-The live unauthenticated `GET /v3/finalized-custom-launches` response uses top-level `launches` and required top-level
-`quality`. Quality contains `status` (`complete` or `partial`), `sourceRowCount`, `publishedRowCount`,
-`quarantinedRowCount`, and row-indexed `FINALIZED_ROW_QUARANTINED` diagnostics. A partial page is not a complete
-inventory. Each launch item also carries required `launchProfileVersion` (`2.0.0`, `3.0.0`, `3.1.0`, `3.2.0`,
-`3.3.0`, or `3.4.0`) so clients can interpret profile-conditional metadata without inference.
+Read Ethereum's public `GET /v3/finalized-custom-launches` without an API key. Each page contains `launches`,
+`nextCursor` and `quality`. Pass `nextCursor` back as `cursor` until it is null. On a `partial` page, retain
+the published rows and the row-indexed `FINALIZED_ROW_QUARANTINED` diagnostics. The quality counts apply to that page.
+
+Validate each row using its stored `launchProfileVersion`. A `3.6.0` row includes the `routingFeePolicy` bound to
+that launch. A `3.5.0` row uses complete project metadata and omits `routingFeePolicy`. See the
+[Ethereum finalized response schema](../openapi/custom-launch-v3.6.3.json) for the historical shapes.
 
 ## Existing-project integration
 
@@ -484,10 +486,9 @@ Historical profile `3.3.0` requires `projectMetadata`: owner-supplied token name
 description with at least eight Unicode letters or numbers, non-empty local PNG/JPEG/WebP/GIF bytes, exactly one public
 HTTPS website and exactly one canonical `https://x.com/<handle>` profile. Other link kinds remain optional. The CLI
 binds the exact image digest, byte length, media type, dimensions, and source-manifest file; it never invents or uploads
-metadata. Discovery advertises `requiredForProfileVersions = ["3.2.0","3.3.0","3.4.0"]`,
-`strictMetadataProfileVersions = ["3.3.0","3.4.0"]`, and `legacyMetadataProfileVersions = ["3.2.0"]`, so exact
-`3.2.0`, `3.3.0` and reference profile `3.4.0` all carry metadata while only exact `3.3.0` and reference profile `3.4.0` use the strict
-current policy and only exact `3.2.0` preserves its older nullable-image semantics.
+metadata. The Ethereum capabilities response lists `requiredForProfileVersions`, `strictMetadataProfileVersions` and
+`legacyMetadataProfileVersions` under `projectMetadata`. Profile `3.2.0` permits a null image. For a new
+submission, select a profile from `requestProfiles.freshSubmissionExactVersions`. [Ethereum capabilities](https://api.programmable.market/v3/capabilities)
 
 Use a stable content URI and make HTTPS image bytes browser-readable with CORS. Wallet review fetches the raw bytes
 and checks the bound SHA-256, length, type and dimensions before rendering; IPFS and Arweave use fixed public gateways.

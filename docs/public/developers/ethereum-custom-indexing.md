@@ -19,6 +19,8 @@ Use chain ID `1` (`eip155:1`) and the token address. The launch may create a new
 
 These public reads need no launch API key. No single service-specific feed should be assumed to cover every launch source. Check reported coverage and preserve original evidence alongside normalized records.
 
+For the finalized V3 feed, validate each row using its stored `launchProfileVersion`. Profile `3.2.0` permits a null image. Profile `3.5.0` requires complete project metadata. On `3.6.0`, keep the launch's own `routingFeePolicy` with the record. [Ethereum finalized response schema](https://raw.githubusercontent.com/programmablehq/PROGRAMMABLE/production/public/openapi/custom-launch-v3.6.3.json)
+
 ## Include every Router generation
 
 Build the Router set from both manifest locations:
