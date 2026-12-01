@@ -152,19 +152,23 @@ const cliInstallCommands = [
     "Create an isolated download directory.",
   ],
   [
-    'curl --fail --location --output "$programmable_cli_dir/programmable-launch-3.3.9.tgz" https://github.com/programmablehq/PROGRAMMABLE/releases/download/programmable-launch-v3.3.9/programmable-launch-3.3.9.tgz',
+    'curl --fail --location --output "$programmable_cli_dir/programmable-launch-4.4.3.tgz" https://github.com/programmablehq/PROGRAMMABLE/releases/download/programmable-launch-v4.4.3/programmable-launch-4.4.3.tgz',
     "Download the pinned release asset.",
   ],
   [
-    'curl --fail --location --output "$programmable_cli_dir/programmable-launch-3.3.9.tgz.sha256" https://github.com/programmablehq/PROGRAMMABLE/releases/download/programmable-launch-v3.3.9/programmable-launch-3.3.9.tgz.sha256',
+    'curl --fail --location --output "$programmable_cli_dir/programmable-launch-4.4.3.tgz.sha256" https://github.com/programmablehq/PROGRAMMABLE/releases/download/programmable-launch-v4.4.3/programmable-launch-4.4.3.tgz.sha256',
     "Download its checksum sidecar.",
   ],
   [
-    '(cd "$programmable_cli_dir" && shasum -a 256 -c programmable-launch-3.3.9.tgz.sha256)',
+    '(cd "$programmable_cli_dir" && shasum -a 256 -c programmable-launch-4.4.3.tgz.sha256)',
     "Continue only after this reports OK.",
   ],
   [
-    'npm install --global "$programmable_cli_dir/programmable-launch-3.3.9.tgz"',
+    'gh attestation verify "$programmable_cli_dir/programmable-launch-4.4.3.tgz" --repo programmablehq/PROGRAMMABLE --signer-workflow programmablehq/PROGRAMMABLE/.github/workflows/release-programmable-launch.yml',
+    "Verify the release workflow signed the tarball.",
+  ],
+  [
+    'npm install --global "$programmable_cli_dir/programmable-launch-4.4.3.tgz"',
     "Install the verified local bytes.",
   ],
 ] as const;
@@ -264,16 +268,16 @@ export default function CustomLaunchApiDocsPage() {
           <p>
             Build exact artifacts locally, let the API make the server-side
             decision, then review and sign in the controller wallet. Public
-            V3.3 creation is live on Ethereum Mainnet.
+            V3 is the Ethereum Mainnet API.
           </p>
         </div>
 
         <p className={styles.bodyCopy}>
-          Use public V3.3 for new Ethereum custom-hook launches. V2 and V1 history and
+          Use the active V3 profile for new Ethereum custom-hook launches. V2 and V1 history and
           schemas remain readable, but new requests are permanently write fenced
           with nonretryable{" "}
           <code>CUSTOM_LAUNCH_V2_READ_ONLY</code> and{" "}
-          <code>CUSTOM_LAUNCH_V1_READ_ONLY</code>. On Ethereum, only V3.3 accepts new submissions.
+          <code>CUSTOM_LAUNCH_V1_READ_ONLY</code>.
           For Robinhood V4, read the live discovery manifest and use version {robinhoodVersion}{" "}
           only after its public release gates and immutable CLI evidence pass.
         </p>
@@ -290,11 +294,11 @@ export default function CustomLaunchApiDocsPage() {
             <code>PROGRAMMABLE_API_KEY</code>.
           </li>
           <li>
-            Install <code>@programmable/launch</code> 3.3.9 from the{" "}
-            <PublicExternalLink href="https://github.com/programmablehq/PROGRAMMABLE/releases/download/programmable-launch-v3.3.9/programmable-launch-3.3.9.tgz">
+            Install <code>@programmable/launch</code> 4.4.3 from the{" "}
+            <PublicExternalLink href="https://github.com/programmablehq/PROGRAMMABLE/releases/download/programmable-launch-v4.4.3/programmable-launch-4.4.3.tgz">
               immutable GitHub Release asset
             </PublicExternalLink>
-            , verify its checksum, then use the <code>programmable-launch</code>{" "}
+            , verify its checksum and release attestation, then use the <code>programmable-launch</code>{" "}
             binary.
           </li>
           <li>
@@ -337,10 +341,10 @@ export default function CustomLaunchApiDocsPage() {
         <aside className={styles.callout}>
           <strong>Follow live capabilities</strong>
           <p>
-            CLI 3.3.9 defaults to profile 3.3.0. Profile 3.4 in the{" "}
-            <a href="/openapi/custom-launch-v3.json">V3 machine contract</a>{" "}
-            is a separate reference contract. Submit it only when discovery and backend
-            capabilities accept it. V2 and V1 accept reads only, and legacy
+            For a fresh Ethereum pack, omit <code>profileVersion</code>. CLI 4.4.3
+            reads the active profile from{" "}
+            <PublicExternalLink href="https://api.programmable.market/v3/capabilities">Ethereum capabilities</PublicExternalLink>.
+            Keep the original profile and bytes for an existing request. V2 and V1 accept reads only, and legacy
             Registry and GitHub submission intake is closed.
           </p>
         </aside>
@@ -383,8 +387,7 @@ export default function CustomLaunchApiDocsPage() {
         </div>
 
         <p className={styles.bodyCopy}>
-          CLI <code>3.3.9</code> remains the installable release for live Ethereum
-          V3. Robinhood V4 uses the profile advertised in live discovery,
+          The Ethereum CLI is <code>4.4.3</code>. Robinhood V4 uses the profile advertised in live discovery,
           {" "}<code>{robinhoodVersion}</code> for this request contract.
           Verify its release manifest, exact source commit and tarball checksum.
           The{" "}

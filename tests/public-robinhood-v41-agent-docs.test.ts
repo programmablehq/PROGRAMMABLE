@@ -156,7 +156,7 @@ describe("active Robinhood agent setup and generated documentation", () => {
     expect(nextHtml).toContain("requires a fundingPlan before a funded launch");
     expect(nextHtml).toContain("USD 1");
     expect(nextHtml).toContain("20 bps (0.20%)");
-    expect(nextHtml).toContain("CLI <code>3.3.9</code> remains");
+    expect(nextHtml).toContain("Ethereum CLI is <code>4.4.3</code>");
     const nextMachinePage = (await import("../app/docs/developers/machine-readable/page")).default;
     const nextMachineHtml = renderToStaticMarkup(createElement(nextMachinePage));
     expect(nextMachineHtml).toContain("<code>4.1.0</code>");

@@ -219,8 +219,8 @@ describe("Developer documentation experience", () => {
     expect(developerDocsMarkdown).toContain(
       "each consumer must implement the published verification procedure",
     );
-    expect(developerDocsMarkdown).toMatch(
-      /Public V3\.3 creation and lifecycle reads use a scoped wallet key, partner root or bounded partner subkey/,
+    expect(developerDocsMarkdown).toContain(
+      "Public V3 creation and lifecycle reads use a scoped wallet key, partner root or bounded partner subkey",
     );
     expect(developerDocsMarkdown).toContain(
       "https://api.programmable.market/v3/custom-launches",

@@ -18,7 +18,7 @@ Check the chosen network's live capabilities before preparing a request. Request
 
 ## Submit with the launch CLI
 
-On Ethereum, Base, HyperEVM and Elysium, set `chainId` in `programmable-launch.config.json` before packing. The CLI reads the submission network from the packed request. Print its chain ID and check it against the table above before you submit. [Launch CLI 4.4.3](https://github.com/programmablehq/PROGRAMMABLE/releases/tag/programmable-launch-v4.4.3)
+On Ethereum, Base, HyperEVM and Elysium, set `chainId` in `programmable-launch.config.json` before packing. The CLI reads the submission network from the packed request. Print its chain ID and check it against the table above before you submit. [Install and verify CLI 4.4.3](https://github.com/programmablehq/PROGRAMMABLE/blob/production/public/developers/custom-launch-api-v1.md#install-the-public-cli)
 
 ```sh
 programmable-launch pack --config programmable-launch.config.json --output launch.json
