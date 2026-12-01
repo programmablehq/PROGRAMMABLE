@@ -6,7 +6,7 @@ If `availability.operations.create.state` is `disabled`, creation is paused. You
 
 The V4 graph workflow below documents historical requests on Robinhood Chain Mainnet (`4663`, `eip155:4663`).
 If its report returns `LEGACY_CUSTOM_LAUNCH_RETIRED`, use the Plan guide above for new projects.
-For pending reviews, provider errors or delayed indexing on an existing request, keep its launch ID and follow the [launch status and recovery guide](/developers/custom-launch-recovery-v1.md).
+For pending reviews, provider errors or delayed indexing on an existing request, keep its launch ID and follow the [launch status and recovery guide](./custom-launch-recovery-v1.md).
 
 For a token and hook that share one physical contract, the separate **MultiRole V2** lane has its own public
 [capabilities](https://api.programmable.market/v4/chains/4663/multi-role-custom-launches/capabilities),
