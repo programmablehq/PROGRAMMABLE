@@ -6,6 +6,67 @@ let fixture:Awaited<ReturnType<typeof createPlatformServer>>,origin:string;
 test.beforeEach(async()=>{fixture=await createPlatformServer();fixture.server.listen(0,"127.0.0.1");await once(fixture.server,"listening");origin=`http://127.0.0.1:${fixture.server.address().port}`;});
 test.afterEach(async()=>{await fixture.close();});
 
+test("pauses denied progress reads and resumes the same saved run after throttling", async ({ page, request }) => {
+  await request.post(origin + "/fixture/pause", { data: { paused: true } });
+  await page.clock.install();
+  const reads: string[] = [];
+  let starts = 0;
+  let denied = true;
+  page.on("request", req => {
+    if (req.method() === "POST" && new URL(req.url()).pathname.endsWith("/platform/runs")) starts++;
+  });
+  await page.route(url => url.pathname.endsWith("/platform/runs") && url.searchParams.has("afterCursor"), route => {
+    reads.push(route.request().url());
+    if (denied) return route.fulfill({ status: 402, json: { error: "Project progress is unavailable." } });
+    if (reads.length === 2) return route.fulfill({ status: 429, headers: { "Retry-After": "12" }, json: { error: "Please wait." } });
+    return route.continue();
+  });
+  await page.goto(origin);
+  await page.getByRole("textbox", { name: "Describe your idea", exact: true }).fill("Save my project.");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByText("Project progress is unavailable.")).toBeVisible();
+  const composer = page.getByRole("textbox", { name: "Message your project", exact: true });
+  await composer.fill("Keep this follow-up.");
+  await page.clock.runFor(6_000);
+  expect(reads).toHaveLength(1);
+
+  denied = false;
+  await page.getByRole("button", { name: "Retry progress", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Reconnecting to saved progress…" })).toBeVisible();
+  await page.clock.runFor(8_000);
+  expect(reads).toHaveLength(2);
+  const resumed = page.waitForResponse(res => res.url() === reads[0] && res.status() === 200);
+  await page.clock.runFor(4_100);
+  await resumed;
+  expect(new Set(reads)).toEqual(new Set([reads[0]]));
+  await expect(page.getByRole("button", { name: "Retry progress", exact: true })).toHaveCount(0);
+  await expect(page.getByText("Project progress is unavailable.")).toHaveCount(0);
+  await expect(composer).toHaveValue("Keep this follow-up.");
+  expect(starts).toBe(1);
+});
+
+test("pauses progress after three consecutive service failures", async ({ page, request }) => {
+  await request.post(origin + "/fixture/pause", { data: { paused: true } });
+  await page.clock.install();
+  let reads = 0;
+  const progressPath = (url: URL) => url.pathname.endsWith("/platform/runs") && url.searchParams.has("afterCursor");
+  await page.route(progressPath, route => {
+    reads++;
+    return route.fulfill({ status: 503, json: { error: "Progress service is busy." } });
+  });
+  await page.goto(origin);
+  await page.getByRole("textbox", { name: "Describe your idea", exact: true }).fill("Check my saved work.");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Reconnecting to saved progress…" })).toBeVisible();
+  const second = page.waitForResponse(res => progressPath(new URL(res.url())) && res.status() === 503);
+  await page.clock.runFor(5_100);
+  await (await second).finished();
+  await page.clock.runFor(10_200);
+  await expect(page.getByRole("button", { name: "Retry progress", exact: true })).toBeVisible();
+  await page.clock.fastForward(120_000);
+  expect(reads).toBe(3);
+});
+
 test("reloads saved projects and restores an unsent draft after the initial list failed", async ({ page }) => {
   const draft = "Keep the reading list in my project.";
   const composer = page.getByRole("textbox", { name: "Describe your idea", exact: true });

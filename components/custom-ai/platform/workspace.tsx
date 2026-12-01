@@ -8,7 +8,7 @@ import {readDraftCache,writeDraftCache} from "@/lib/custom-ai/draft-cache";
 import { isInputMethodKey } from "@/lib/custom-ai/workspace-state";
 import {containsInlineCredential} from "@/lib/custom-ai/platform/secret-input";
 import {MessageContent} from "../message-content";
-import {platformAPI,isActiveRun} from "./api";
+import {platformAPI,isActiveRun,progressReadRetryMs} from "./api";
 import type {PlatformAPI,ProjectItem,ProjectRevision,ProjectRun,ProjectRunState} from "./types";
 import {ProjectFiles} from "./files";
 import {ProjectStart} from "./project-start";
@@ -24,6 +24,7 @@ type Props={account:string;headers:AISessionHeaders;onLegacy:(id?:string)=>void;
   initialPrompt?:{id:string;content:string};onPromptAccepted?:(id:string)=>void;generalLaunchEnabled?:boolean};
 type Drafts={selected?:string;drafts:Record<string,string>;pendingMessageId?:string;operation?:ProjectRun["operation"];preview?:boolean;result?:ResultIntent;savedAt?:number};
 type Progress=WorkProgress&{run:ProjectRunState};
+type ProgressIssue = { runId: string; message: string; retry?: () => void };
 const ProjectConnections=lazy(()=>import("./connections").then(module=>({default:module.ProjectConnections})));
 const ProjectRuntime=lazy(()=>import("./runtime").then(module=>({default:module.ProjectRuntime})));
 const ProjectRepository=lazy(()=>import("./repository").then(module=>({default:module.ProjectRepository})));
@@ -43,6 +44,7 @@ export default function ProjectWorkspace({account,headers,onLegacy,onProject,bef
   const [project,setProject]=useState<ProjectRevision>(),[runs,setRuns]=useState<ProjectRun[]>([]),[input,setInput]=useState("");
   const [draftSuggestionBlocked, setDraftSuggestionBlocked] = useState(false);
   const [tab,setTab]=useState<Tab>("project"),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
+  const [progressIssue, setProgressIssue] = useState<ProgressIssue>();
   const [ready,setReady]=useState(false),[dirty,setDirty]=useState(false),[launchLocked,setLaunchLocked]=useState(false);
   const [workspaceLoadAttempt, setWorkspaceLoadAttempt] = useState(0);
   const [operation,setOperation]=useState<ProjectRun["operation"]>("build"),[previewAfterBuild,setPreviewAfterBuild]=useState(true);
@@ -164,12 +166,31 @@ export default function ProjectWorkspace({account,headers,onLegacy,onProject,bef
     if(!selected)return;const controller=new AbortController();void Promise.resolve().then(()=>refresh(controller.signal)).catch(cause=>{if(!controller.signal.aborted)setError(cause instanceof Error?cause.message:"Project could not load.");});return()=>controller.abort();
   },[selected,refresh]);
   const active=runs.find(run=>isActiveRun(run.status)),activeId=active?.runId??syncingRun;
+  const currentProgressIssue = progressIssue?.runId === activeId ? progressIssue : undefined;
   useEffect(()=>{
     if(!activeId||!selected)return;const controller=new AbortController(),seq=generation.current;let timer:ReturnType<typeof setTimeout>,cursor="0";
+    let consecutiveFailures = 0;
+    let paused = false;
+    let retryAt = 0;
+    const resume = () => {
+      if (!paused || controller.signal.aborted || seq !== generation.current) return;
+      const remaining = retryAt - Date.now();
+      if (remaining > 0) {
+        setProgressIssue({ runId: activeId, message: `Retry progress in ${Math.ceil(remaining / 1000)} seconds.`, retry: resume });
+        return;
+      }
+      paused = false;
+      consecutiveFailures = 0;
+      setProgressIssue({ runId: activeId, message: "Checking saved progress…" });
+      void poll();
+    };
     const poll=async()=>{
+      let retryDelay = 0;
       try{
         const update=await api<Progress>(`/runs?projectId=${selected}&runId=${activeId}&afterCursor=${cursor}`,{signal:controller.signal});
         if(seq!==generation.current||controller.signal.aborted)return;
+        consecutiveFailures = 0;
+        setProgressIssue(current => current?.runId === activeId ? undefined : current);
         const finished=!isActiveRun(update.run.status);
         if(finished)setSyncingRun(activeId);
         setProgress(current=>{const old=current[activeId]?.events??[];return {...current,[activeId]:{activeStep:update.activeStep,events:[...old,...update.events].filter((step,index,all)=>all.findIndex(item=>item.cursor===step.cursor)===index)}};});
@@ -190,8 +211,20 @@ export default function ProjectWorkspace({account,headers,onLegacy,onProject,bef
         }
         if(finished){setSyncingRun(undefined);return;}
         if(seq!==generation.current||controller.signal.aborted)return;
-      }catch(cause){if(!controller.signal.aborted)setError(cause instanceof Error?cause.message:"Progress could not load.");}
-      if(!controller.signal.aborted)timer=setTimeout(poll,document.visibilityState==="hidden"?5000:1500);
+      } catch (cause) {
+        if (controller.signal.aborted || seq !== generation.current) return;
+        const backoff = progressReadRetryMs(cause, ++consecutiveFailures);
+        if (backoff === undefined) {
+          paused = true;
+          retryAt = Date.now() + (cause instanceof AIRequestError ? cause.retryAfterMs : 0);
+          const message = cause instanceof Error ? cause.message : "Progress updates paused.";
+          setProgressIssue({ runId: activeId, message, retry: resume });
+          return;
+        }
+        retryDelay = backoff;
+        setProgressIssue({ runId: activeId, message: "Reconnecting to saved progress…" });
+      }
+      if(!controller.signal.aborted)timer=setTimeout(poll,Math.max(retryDelay,document.visibilityState==="hidden"?5000:1500));
     };void poll();return()=>{clearTimeout(timer);controller.abort();};
   },[activeId,api,selected]);
   useEffect(()=>{if(runs.length&&follow.current&&transcript.current)transcript.current.scrollTop=transcript.current.scrollHeight;},[runs,progress]);
@@ -331,7 +364,13 @@ export default function ProjectWorkspace({account,headers,onLegacy,onProject,bef
             {error&&<button type="button" disabled={busy} onClick={reloadSavedState}>{scope && !ready ? "Reload saved projects" : "Reload saved state"}</button>}
           </div></div>}
         {legacyOpen?<div className={styles.legacyWorkspace}>{legacyContent}</div>:<>
-          {(ready || !error) && <div className={styles.statusBar}><p className={styles.notice} role="status"><span className={styles.workDot} data-active={Boolean(active)} aria-hidden="true"/>{currentStatus || (ready ? "Ready when you are" : "Loading saved projects…")}</p>{active&&<WorkTimer startedAt={active.createdAt}/>}</div>}
+          {(ready || !error) && <div className={styles.statusBar}>
+            <p className={styles.notice} role="status"><span className={styles.workDot} data-active={Boolean(active && !currentProgressIssue?.retry)} aria-hidden="true"/>
+              {currentProgressIssue?.message || currentStatus || (ready ? "Ready when you are" : "Loading saved projects…")}
+            </p>
+            {currentProgressIssue?.retry && <button type="button" onClick={currentProgressIssue.retry}>Retry progress</button>}
+            {active && <WorkTimer startedAt={active.createdAt}/>}
+          </div>}
           {project&&<div className={styles.mobileSwitcher} aria-label="Project view"><button type="button" aria-pressed={mobilePane==="chat"} onClick={()=>setMobilePane("chat")}>Chat</button><button type="button" aria-pressed={mobilePane==="result"} onClick={()=>setMobilePane("result")}>Result</button></div>}
           <div className={styles.layout} data-empty={!selected}>
             <section className={styles.chat} data-active={mobilePane==="chat"} aria-label="Project chat">

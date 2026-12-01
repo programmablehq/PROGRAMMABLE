@@ -39,12 +39,17 @@ async function boundedRequest<T>(signal: AbortSignal | undefined, timeoutMs: num
   }
 }
 
-function retryAfter(response: Response) {
+export function retryAfterMs(response: Response) {
   const value = response.headers.get("retry-after");
   if (value === null) return 0;
   const seconds = Number(value);
   const delay = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(value) - Date.now();
   return Number.isFinite(delay) ? Math.max(0, delay) : 0;
+}
+
+export function isTransientAIReadError(error: unknown) {
+  return error instanceof TypeError || error instanceof DOMException && error.name === "TimeoutError"
+    || error instanceof AIRequestError && !error.requestState && [408, 429, 500, 502, 503, 504].includes(error.status);
 }
 
 async function responseValue(response: Response) {
@@ -55,7 +60,7 @@ async function responseValue(response: Response) {
       : response.status === 429 ? "Too many requests right now. Wait a moment before trying again."
       : "The service could not finish this request. Your saved work is kept. Try again shortly.";
     throw new AIRequestError(typeof value?.error === "string" ? value.error : fallback, response.status,
-      retryAfter(response), typeof value?.code === "string" ? value.code : "response", value?.requestState);
+      retryAfterMs(response), typeof value?.code === "string" ? value.code : "response", value?.requestState);
   }
   if (value === invalid) throw new AIRequestError("The service returned an unreadable response. Your saved work is kept. Try loading it again.", 502, 0, "response");
   return value;
@@ -135,9 +140,7 @@ async function followSavedReply(initial: SavedReply, input: ChatRequest, headers
       retryAfterMs = 0;
     } catch (error) {
       signal.throwIfAborted();
-      const transient = error instanceof TypeError || error instanceof AIRequestError
-        && !error.requestState && [408, 429, 500, 502, 503, 504].includes(error.status);
-      if (!transient || consecutiveReadErrors >= 2) throw error;
+      if (!isTransientAIReadError(error) || consecutiveReadErrors >= 2) throw error;
       retryAfterMs = error instanceof AIRequestError ? error.retryAfterMs : 0;
       if (retryAfterMs >= deadline - Date.now()) throw error;
       consecutiveReadErrors++;
