@@ -1,11 +1,11 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { DEFAULT_EXPLORE_FILTERS, type RobinhoodExploreFilters } from "@/lib/robinhood-explore-filters";
-import { isDiscoverableRobinhoodToken } from "@/lib/robinhood-explore-policy";
+import { isDiscoverableRobinhoodToken, isPinnedRobinhoodToken } from "@/lib/robinhood-explore-policy";
 import { readRobinhoodMarkets, readRobinhoodPresentations } from "@/lib/server/robinhood-presentation";
 import type { RobinhoodCoinMarket, RobinhoodCoinPresentation } from "@/lib/robinhood-presentation";
 import type { RobinhoodProfilePageSize } from "@/lib/robinhood-launches";
-import { exploreCatalog, launchList, moduleModeSnapshots, profileLaunchList, snapshotLaunches, tokenLaunchRecord, projectionCompletedAt } from "./model";
+import { exploreCatalog, launchList, moduleModeSnapshots, profileLaunchList, robinhoodLaunchMatcher, snapshotLaunches, tokenLaunchRecord, projectionCompletedAt } from "./model";
 import { indexStore } from "./store";
 
 // A page reads the saved list only. Failures never fall through to an RPC.
@@ -39,7 +39,9 @@ export async function readRobinhoodLaunches(page = 1, query = "", filters: Robin
     const snapshot = await readSnapshot();
     const visible = exploreCatalog(snapshot).filter(row => isDiscoverableRobinhoodToken(row.tokenAddress));
     const marketRanked = ["highest", "lowest", "activity"].includes(filters.sort);
-    const markets = marketRanked ? await readRobinhoodMarkets(visible).catch(() => new Map<string, RobinhoodCoinMarket>())
+    const matches = robinhoodLaunchMatcher(query, filters);
+    const requested = marketRanked ? visible.filter(row => matches(row) || isPinnedRobinhoodToken(row.tokenAddress, 4663)) : [];
+    const markets = requested.length ? await readRobinhoodMarkets(requested, visible).catch(() => new Map<string, RobinhoodCoinMarket>())
       : new Map<string, RobinhoodCoinMarket>();
     const caps = new Map(Array.from(markets).flatMap(([address, market]) => {
       const value = market.marketCapUsd;
@@ -56,7 +58,7 @@ export async function readRobinhoodLaunches(page = 1, query = "", filters: Robin
       const selected = await readRobinhoodMarkets(list.items, visible).catch(() => new Map<string, RobinhoodCoinMarket>());
       for (const [address, market] of selected) markets.set(address, market);
     }
-    // Ranking and card values use the same full-catalog market observation.
+    // Cards reuse the same market observations used to rank the matches.
     return { ...list, sourceEvidence: snapshot ? {
       router: { source: "canonical-launch-stamp-router", sourceAddress: snapshot.routerAddress, binding: snapshot.binding,
         startBlock: snapshot.startBlock, cursor: snapshot.cursor, finalizedBlock: snapshot.finalizedBlock, updatedAt: snapshot.updatedAt },

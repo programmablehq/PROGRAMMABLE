@@ -3,11 +3,11 @@ import "server-only";
 import { enrichHyperEvmMarkets } from "./hyperevm-market";
 import { enrichElysiumMarkets } from "./elysium-market";
 import { createFinalizedCustomLaunchMetadataFeedReaderV1 } from "./custom-launch/finalized-custom-launch-metadata-feed-v1";
-import { selectUnifiedExplorePage, exploreIdentityKey } from "@/lib/unified-explore";
+import { selectUnifiedExplorePage, exploreIdentityKey, exploreQueryMatcher } from "@/lib/unified-explore";
 import { readCodexMarkets } from "./codex-market";
 import { coinValuation } from "@/lib/robinhood-presentation";
 import type { RobinhoodExploreFilters } from "@/lib/robinhood-explore-filters";
-import { isVisibleExploreQueryIdentityV1 } from "@/lib/explore-public-visibility";
+import { isPublicExploreIdentityV1, isVisibleExploreQueryIdentityV1 } from "@/lib/explore-public-visibility";
 export function createEvmCustomExploreReaders<T extends EvmCustomChainId>(chainId: T) {
   const network = EVM_CUSTOM_CHAINS[chainId];
   const readFeed = createFinalizedCustomLaunchMetadataFeedReaderV1({ chainId: network.apiId, timeoutMs: 5000 });
@@ -47,7 +47,11 @@ export function createEvmCustomExploreReaders<T extends EvmCustomChainId>(chainI
     const catalog = await readCatalog();
     const visible = catalog.items.filter(row => isVisibleExploreQueryIdentityV1(row, chainId, query));
     const marketRanked = ["highest", "lowest", "activity"].includes(filters.sort);
-    const markets = marketRanked ? await readCodexMarkets(visible, chainId).catch(() => new Map()) : new Map();
+    const matchesQuery = exploreQueryMatcher(query);
+    const requested = marketRanked ? visible.filter(row => (!filters.mode || filters.mode === "all" || filters.mode === row.mode)
+      && matchesQuery(row)) : [];
+    const universe = catalog.items.filter(row => isPublicExploreIdentityV1(row, chainId));
+    const markets = requested.length ? await readCodexMarkets(requested, chainId, { universe }).catch(() => new Map()) : new Map();
     const values = new Map(visible.flatMap(row => {
       const market = markets.get(row.tokenAddress.toLowerCase());
       const value = market ? filters.sort === "activity" ? market.volume24hUsd : coinValuation(market).value : null;
@@ -55,7 +59,7 @@ export function createEvmCustomExploreReaders<T extends EvmCustomChainId>(chainI
     }));
     const selected = selectUnifiedExplorePage(visible, page, query, filters, values, size);
     if (!marketRanked && selected.items.length) {
-      const pageMarkets = await readCodexMarkets(selected.items, chainId).catch(() => new Map());
+      const pageMarkets = await readCodexMarkets(selected.items, chainId, { universe }).catch(() => new Map());
       for (const [address, market] of pageMarkets)
         markets.set(address, market);
     }

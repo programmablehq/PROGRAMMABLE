@@ -49,6 +49,17 @@ beforeEach(() => {
 });
 
 describe("Robinhood Explore read model", () => {
+  it("prices a ranked hook search and its pin against the full visible market universe", async () => {
+    const pinned = { ...token(1), tokenAddress: PINNED_ROBINHOOD_TOKEN };
+    const match = token(2), other = token(3);
+    const rows = [pinned, match, other];
+    mocks.read.mockResolvedValue({ snapshot: saved(rows) });
+    mocks.markets.mockResolvedValue(new Map());
+    const page = await readRobinhoodLaunches(1, match.hookAddress!, { sort: "activity" });
+    expect(page.items.map(row => row.tokenAddress)).toEqual([pinned.tokenAddress, match.tokenAddress]);
+    expect(mocks.markets).toHaveBeenCalledExactlyOnceWith([pinned, match], rows);
+  });
+
   it.each(["newest", "oldest"] as const)("returns visible market rows while sharing canonical batches for %s pages", async sort => {
     const rows = Array.from({ length: 60 }, (_, index) => token(index + 1));
     mocks.read.mockResolvedValue({ snapshot: saved(rows) });
@@ -127,7 +138,7 @@ describe("Robinhood Explore read model", () => {
     mocks.read.mockResolvedValue({ snapshot: saved([...rows, canary]) });
     mocks.markets.mockResolvedValue(observations);
     const result = await readRobinhoodLaunches(2, "", { sort: "highest" });
-    expect(mocks.markets).toHaveBeenCalledWith(rows);
+    expect(mocks.markets).toHaveBeenCalledWith(rows, rows);
     expect(result.items).toEqual(rows.slice(50));
     expect(mocks.presentations).toHaveBeenCalledWith(rows.slice(50), observations);
     expect(result.presentations[0].market).toBe(observations.get(rows[50].tokenAddress));

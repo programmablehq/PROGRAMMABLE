@@ -1,5 +1,6 @@
 vi.mock("@/lib/server/confirming-launches", () => ({ readConfirmingEthereumLaunches: vi.fn().mockResolvedValue([]) }));
 import { OWNER_HIDDEN_EXPLORE_IDENTITIES_V1 } from "@/lib/explore-public-visibility";
+import { PINNED_ROBINHOOD_TOKEN } from "@/lib/robinhood-explore-policy";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RobinhoodLaunch } from "@/lib/robinhood-launches";
 import type { CanonicalTokenExploreEntry } from "@/lib/tokens";
@@ -53,6 +54,35 @@ beforeEach(() => {
 });
 
 describe("Unified verified source adapter", () => {
+  it("prices only ranked search matches and the pin, including newly indexed AI launches", async () => {
+    const pinned = { ...rh, tokenAddress: PINNED_ROBINHOOD_TOKEN };
+    const matched = { ...eth, name: "Café" };
+    const unrelated = { ...eth, tokenAddress: other };
+    const aiCoin = { ...rh, chainId: 4663, mode: "custom", tokenAddress: `0x${"33".repeat(20)}`, symbol: "CAFÉ" };
+    const otherAI = { ...aiCoin, tokenAddress: `0x${"44".repeat(20)}`, symbol: "OTHER" };
+    sources.rh.mockResolvedValue({ status: "ready", items: [pinned, rh] });
+    sources.eth.mockResolvedValue({ status: "ready", entries: [matched, unrelated] });
+    sources.ai.mockResolvedValue({ status: "ready", items: [aiCoin, otherAI] });
+    sources.rhMarkets.mockResolvedValue(new Map([[aiCoin.tokenAddress, market(200)]]));
+
+    const result = await readUnifiedLaunches(1, " $Cafe\u0301 ", { sort: "highest" });
+    expect(result.items.map(row => row.tokenAddress)).toEqual([pinned.tokenAddress, aiCoin.tokenAddress, matched.tokenAddress]);
+    expect(result.page.matchingItems).toBe(2);
+    expect(sources.ethMarkets).toHaveBeenCalledExactlyOnceWith([matched], 1, { universe: [
+      { tokenAddress: matched.tokenAddress, poolId: pool }, { tokenAddress: unrelated.tokenAddress, poolId: pool },
+    ] });
+    expect(sources.rhMarkets.mock.calls.map(([rows]) => rows)).toEqual([[pinned], [aiCoin]]);
+    expect(sources.rhMarkets.mock.calls[1][1].map((row: RobinhoodLaunch) => row.tokenAddress))
+      .toEqual([pinned.tokenAddress, rh.tokenAddress, aiCoin.tokenAddress, otherAI.tokenAddress]);
+
+    sources.rhMarkets.mockClear();
+    sources.ethMarkets.mockClear();
+    const empty = await readUnifiedLaunches(1, "no matching symbol", { sort: "activity", matchesOnly: true });
+    expect(empty.items).toEqual([]);
+    expect(sources.rhMarkets).not.toHaveBeenCalled();
+    expect(sources.ethMarkets).not.toHaveBeenCalled();
+  });
+
   it.each(["newest", "oldest"] as const)("prices only the selected page for %s order", async sort => {
     const rows = Array.from({ length: 120 }, (_, index) => ({ ...rh,
       tokenAddress: `0x${(index + 1).toString(16).padStart(40, "0")}`,

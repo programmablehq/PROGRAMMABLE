@@ -16,6 +16,14 @@ export function exploreIdentityKey(identity: Readonly<{ chainId?: ViewChainId; t
   return `${identity.chainId ?? 4663}:${identity.tokenAddress.toLowerCase()}`;
 }
 
+export type ExploreSearchFields = Pick<UnifiedExploreIdentity, "name" | "symbol" | "tokenAddress" | "hookAddress">;
+
+export function exploreQueryMatcher(query: string) {
+  const term = query.normalize("NFC").trim().replace(/^\$/, "").toLowerCase();
+  return (row: ExploreSearchFields) => !term || [row.name, row.symbol, row.tokenAddress, row.hookAddress]
+    .some(value => value?.normalize("NFC").toLowerCase().includes(term));
+}
+
 /** Rank the complete verified catalog before slicing a page. Block heights are not comparable across chains. */
 export function selectUnifiedExplorePage<T extends UnifiedExploreIdentity>(
   catalog: readonly T[], page: number, query: string, filters: RobinhoodExploreFilters,
@@ -27,10 +35,9 @@ export function selectUnifiedExplorePage<T extends UnifiedExploreIdentity>(
     if (identities.has(key)) throw new Error("Conflicting launch identities");
     identities.add(key);
   }
-  const q = query.normalize("NFC").trim().replace(/^\$/, "").toLowerCase();
+  const matchesQuery = exploreQueryMatcher(query);
   const matches = (row: T) => ((filters.mode ?? "all") === "all" || row.mode === filters.mode)
-    && (!q || [row.name, row.symbol, row.tokenAddress, row.hookAddress]
-      .some(value => value?.normalize("NFC").toLowerCase().includes(q)));
+    && matchesQuery(row);
   const matchingItems = catalog.filter(matches).length;
   const pinned = filters.matchesOnly ? undefined : catalog.find(row => isPinnedRobinhoodToken(row.tokenAddress, row.chainId));
   const metric = (row: T) => {

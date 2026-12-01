@@ -241,8 +241,14 @@ export function exploreCatalog(snapshot: RobinhoodSnapshot | null): RobinhoodLau
   return [...unique.values()];
 }
 
-export function launchList(snapshot: RobinhoodSnapshot | null, page = 1, query = "", now = Date.now(), filters: RobinhoodExploreFilters = DEFAULT_EXPLORE_FILTERS, marketCaps: ReadonlyMap<string, number> = new Map(), size: 6 | 8 | 10 | 50 = 50, volumes24h: ReadonlyMap<string, number> = new Map(), eligibleTokens?: ReadonlySet<string>): RobinhoodLaunchList {
+export function robinhoodLaunchMatcher(query: string, filters: RobinhoodExploreFilters) {
   const q = query.trim().toLowerCase();
+  return (row: RobinhoodLaunch) => (filters.mode === "module" ? isRobinhoodModuleSourceKind(row.sourceKind)
+    : filters.mode === "custom" ? row.sourceKind === undefined || isRobinhoodProjectedLaunch(row) : true) && (!q
+    || [row.name, row.symbol, row.tokenAddress, row.hookAddress].some(value => value?.toLowerCase().includes(q)));
+}
+
+export function launchList(snapshot: RobinhoodSnapshot | null, page = 1, query = "", now = Date.now(), filters: RobinhoodExploreFilters = DEFAULT_EXPLORE_FILTERS, marketCaps: ReadonlyMap<string, number> = new Map(), size: 6 | 8 | 10 | 50 = 50, volumes24h: ReadonlyMap<string, number> = new Map(), eligibleTokens?: ReadonlySet<string>): RobinhoodLaunchList {
   // Discovery eligibility is applied before the persistent pin, search and pagination.
   // The underlying catalog and direct/profile history remain complete.
   const visible = exploreCatalog(snapshot).filter(row => !eligibleTokens || eligibleTokens.has(row.tokenAddress.toLowerCase()));
@@ -251,9 +257,7 @@ export function launchList(snapshot: RobinhoodSnapshot | null, page = 1, query =
     const value = (filters.sort === "activity" ? volumes24h : marketCaps).get(address.toLowerCase());
     return value != null && Number.isFinite(value) && value >= 0 ? value : null;
   };
-  const matches = (row: RobinhoodLaunch) => (filters.mode === "module" ? isRobinhoodModuleSourceKind(row.sourceKind)
-      : filters.mode === "custom" ? row.sourceKind === undefined || isRobinhoodProjectedLaunch(row) : true) && (!q
-    || [row.name, row.symbol, row.tokenAddress, row.hookAddress].some((value) => value?.toLowerCase().includes(q)));
+  const matches = robinhoodLaunchMatcher(query, filters);
   const matchingItems = visible.filter(matches).length;
   const items = visible.filter((row) => row !== pinned && matches(row))
     .toSorted((a, b) => {
