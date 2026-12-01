@@ -707,6 +707,29 @@ test("restoring a chat uses the latest archive filter after a delayed write",asy
   await expect(page.getByRole("checkbox",{name:"Show archived"})).not.toBeChecked();expect(f.control.listQueries.at(-1)?.archived).toBe(false);expect(f.calls).toHaveLength(0);
  }finally{release();}
 });
+test("keeps both names when another session renames the chat during an edit", async ({ page }) => {
+ const f = await fixture(page);
+ await page.goto(origin);
+ await expect(page.getByRole("textbox", {name:"Describe your coin or ask a question"})).toBeEditable();
+ await page.getByRole("button", {name:"Chats", exact:true}).click();
+ await page.getByRole("button", {name:"Rename Original idea", exact:true}).click();
+ const name = page.getByRole("textbox", {name:"Chat name"});
+ const save = page.getByRole("button", {name:"Save chat name"});
+ await name.fill("My desktop name");
+ const stored = [...f.chats.values()].find(chat => chat.id === LEGACY_CONVERSATION)!;
+ Object.assign(stored, {title:"My phone name", customTitle:true, revision:stored.revision + 1});
+ const alert = page.getByRole("alert").filter({hasText:"My phone name"});
+ await save.click();
+ await expect.poll(async () => stored.title === "My desktop name" || await alert.isVisible()).toBe(true);
+ expect(stored.title).toBe("My phone name");
+ await expect(name).toHaveValue("My desktop name");
+ await expect(alert).toBeVisible();
+ await save.click();
+ await expect.poll(() => stored.title).toBe("My desktop name");
+ await expect(page.getByRole("button", {name:/^My desktop name/})).toBeVisible();
+ expect(f.calls).toHaveLength(0);
+});
+
 test("renaming a chat refreshes the latest search instead of the search at submission",async({page})=>{
  const f=await fixture(page);await page.goto(origin);await expect(page.getByRole("textbox",{name:"Describe your coin or ask a question"})).toBeEditable();
  await page.getByRole("button",{name:"Chats",exact:true}).click();await page.getByRole("button",{name:"Rename Original idea",exact:true}).click();
