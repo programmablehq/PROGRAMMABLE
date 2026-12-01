@@ -1620,6 +1620,18 @@ describe("developer launch history interface", () => {
     expect(parseSourceVerificationStatusV1(status)).toBeNull();
     expect(parseSourceVerificationStatusV1(status, "20000000-0000-4000-8000-000000000002")).toBeNull();
     expect(parseSourceVerificationStatusV1({ ...status, components: [{ ...component, targetId: "hook", publishedSource }] }, requestId)).toBeNull();
+
+    const creationInputHash = `0x${"ab".repeat(32)}`;
+    const v2 = { ...publishedSource, schemaVersion: "programmable.ethereum-graph-published-source.v2",
+      creationInputHash, submittedCreationInputHash: creationInputHash };
+    const withPublication = (publication: Record<string, unknown>) => ({
+      ...status, components: [{ ...component, publishedSource: publication }],
+    });
+    expect(parseSourceVerificationStatusV1(withPublication(v2), requestId)).toEqual({ ...status, components: [component] });
+    expect(parseSourceVerificationStatusV1(withPublication(v2))).toBeNull();
+    expect(parseSourceVerificationStatusV1(withPublication({ ...v2, submittedCreationInputHash: `0x${"cd".repeat(32)}` }), requestId)).toBeNull();
+    expect(parseSourceVerificationStatusV1(withPublication({ ...v2, creationInputHash: "", submittedCreationInputHash: "" }), requestId)).toBeNull();
+    expect(parseSourceVerificationStatusV1(withPublication({ ...v2, schemaVersion: "unknown" }), requestId)).toBeNull();
   });
 
   it("renders six independent proof states without promoting finality", () => {

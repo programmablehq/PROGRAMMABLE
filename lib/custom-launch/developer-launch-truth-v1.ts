@@ -297,15 +297,17 @@ function hasBoundSourcePublication(
   ethereumGraphRequestId: string | undefined,
 ) {
   const publication = candidate.publishedSource;
-  return ethereumGraphRequestId !== undefined
-    && isRecord(publication)
-    && publication.schemaVersion === "programmable.ethereum-graph-published-source.v1"
-    && publication.chainId === "1"
-    && publication.provider === "sourcify"
-    && publication.providerMatch === "match"
-    && publication.requestId === ethereumGraphRequestId
-    && publication.targetId === candidate.targetId
-    && publication.address === candidate.address;
+  if (ethereumGraphRequestId === undefined || !isRecord(publication)
+    || publication.chainId !== "1" || publication.provider !== "sourcify"
+    || publication.providerMatch !== "match" || publication.requestId !== ethereumGraphRequestId
+    || publication.targetId !== candidate.targetId || publication.address !== candidate.address) {
+    return false;
+  }
+  if (publication.schemaVersion === "programmable.ethereum-graph-published-source.v1") return true;
+  return publication.schemaVersion === "programmable.ethereum-graph-published-source.v2"
+    && typeof publication.creationInputHash === "string"
+    && /^0x[0-9a-f]{64}$/u.test(publication.creationInputHash)
+    && publication.submittedCreationInputHash === publication.creationInputHash;
 }
 
 export function parseSourceVerificationStatusV1(
