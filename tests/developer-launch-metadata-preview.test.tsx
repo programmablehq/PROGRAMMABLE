@@ -11,6 +11,7 @@ import {
 } from "../components/developer-launch-history";
 import { canonicalBrowserSha256V2 } from
   "../lib/custom-launch/browser-authority-v2";
+import { launchOverviewItem } from "../lib/developer-launch-overview";
 
 const owner = "0x0000000000000000000000000000000000000001";
 const metadata: CustomLaunchProjectMetadataV1 = {
@@ -95,6 +96,26 @@ function render(launch: LaunchResource) {
 }
 
 describe("agent supplied launch metadata preview", () => {
+  it.each([
+    ["8453", "Base"], ["999", "HyperEVM"], ["99901", "Elysium"],
+  ] as const)("keeps chain %s from history through the project review without a manual review", (chainId, name) => {
+    const source = v4Resource();
+    const graph = {
+      schemaVersion: "programmable.custom-launch.v3", routeId: "custom-launch:create:v3",
+      launchId: source.launchId, requestId: source.launchId, onchainLaunchId: null,
+      ownerWallet: owner, status: "received", requestHash: source.requestHash,
+      launchProfileHash: source.profile.profileDigest, launchIntentHash: source.commitments.launchIntent,
+      launchProfileVersion: "3.6.0", projectMetadata: metadata, projectMetadataHash: source.metadataCommitment,
+      liquidityIntent: { model: "external-concentrated-liquidity", declaredLaunchState: "liquidity_required", binding: "legacy-v3-default" },
+      createdAt: source.createdAt, updatedAt: source.updatedAt, output: null, failure: null,
+    };
+    const page = parseHistoryPage({ schemaVersion: "programmable.custom-launch-list.v3", launches: [graph], nextCursor: null }, owner, chainId);
+    expect(page).not.toBeNull();
+    const launch = page!.launches[0]!;
+    expect(launchOverviewItem(launch, "legacy", Date.now()).chainId).toBe(chainId);
+    expect(render(launch)).toContain(name + " · " + chainId);
+  });
+
   it("shows bound metadata while omitting GitHub from public social destinations", () => {
     const launch = v4Launch();
     const html = render(launch);

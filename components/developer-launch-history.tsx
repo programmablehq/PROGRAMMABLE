@@ -1,6 +1,8 @@
 "use client";
 import { CustomLaunchProgress } from "./custom-launch-progress";
 import { launchHistoryRefreshTimeoutMs } from "@/lib/custom-launch-history-timeouts";
+import { launchHistoryChainId, type LaunchOverviewItem } from "@/lib/developer-launch-overview";
+import { EVM_CUSTOM_CHAINS } from "@/lib/evm-custom-chains";
 import { DeveloperIssue } from "./developer-issue";
 import { CustomLaunchCompletion } from "./custom-launch-completion";
 import { launchFeedback } from "@/lib/launch-feedback";
@@ -160,6 +162,7 @@ export type LaunchStatus =
 
 export type LaunchResource = Readonly<{
   manualReview?: CustomLaunchReview;
+  chainId?: LaunchOverviewItem["chainId"];
   schemaVersion:
     | "programmable.custom-launch.v1"
     | "programmable.custom-launch.v2"
@@ -688,6 +691,7 @@ function parseV4LaunchSummary(
     requestId: value.launchId,
     onchainLaunchId: null,
     routeId: "custom-launch:create:v4",
+    chainId: "4663",
     ownerWallet: value.controller.address as `0x${string}`,
     status: value.status as LaunchStatus,
     requestHash: null,
@@ -790,6 +794,7 @@ function parseV4Launch(
     requestId: value.requestId,
     onchainLaunchId,
     routeId: "custom-launch:create:v4",
+    chainId: "4663",
     ownerWallet: value.controller.address as `0x${string}`,
     status: value.status as LaunchStatus,
     requestHash: value.requestHash as `sha256:${string}`,
@@ -974,6 +979,7 @@ export function parseLaunch(value: unknown, account: string, chainId: "1" | "845
     requestId: value.requestId,
     onchainLaunchId: value.onchainLaunchId as `0x${string}` | null,
     routeId: value.routeId as LaunchResource["routeId"],
+    chainId,
     ownerWallet: value.ownerWallet as `0x${string}`,
     status: value.status as LaunchStatus,
     requestHash: value.requestHash as `sha256:${string}`,
@@ -2068,6 +2074,14 @@ export function DeveloperRobinhoodFundingPreview({ resource, cost, now }: Readon
   );
 }
 
+const historyNetworkNames: Record<LaunchOverviewItem["chainId"], string> = {
+  "1": "Ethereum Mainnet",
+  "4663": "Robinhood Chain",
+  "8453": EVM_CUSTOM_CHAINS[8453].name,
+  "999": EVM_CUSTOM_CHAINS[999].name,
+  "99901": EVM_CUSTOM_CHAINS[99901].name,
+};
+
 function ProjectLaunchIdentity({ launch, binding }: Readonly<{ launch: LaunchResource; binding: WalletProjectMetadataBindingV1 }>) {
   const { token, presentation } = binding.projectMetadata;
   const image = useVerifiedProjectImageV1(presentation.image);
@@ -2075,7 +2089,7 @@ function ProjectLaunchIdentity({ launch, binding }: Readonly<{ launch: LaunchRes
     <div className={styles.projectArtwork}>{image.state === "verified" && image.objectUrl
       ? <NextImage alt="" src={image.objectUrl} width={64} height={64} unoptimized referrerPolicy="no-referrer" />
       : <span aria-hidden="true">{token.symbol.replace(/^\$+/, "").slice(0, 2).toUpperCase()}</span>}</div>
-    <div className={styles.projectIdentity}><span>{launch.routeId === "custom-launch:create:v4" ? "Robinhood Chain" : "Ethereum Mainnet"}</span>
+    <div className={styles.projectIdentity}><span>{historyNetworkNames[launchHistoryChainId(launch)]}</span>
       <h3>{token.name}</h3><strong>{token.symbol.replace(/^\$+/, "")}</strong></div>
   </div>;
 }
@@ -2098,9 +2112,8 @@ function ProjectMetadataReview({
     || requirements.complete;
   const website = presentation.links.find((link) => link.kind === "website");
   const xLink = presentation.links.find((link) => link.kind === "x");
-  const chain = launch.routeId === "custom-launch:create:v4"
-    ? { name: "Robinhood Chain", id: "4663" }
-    : { name: "Ethereum Mainnet", id: "1" };
+  const chainId = launchHistoryChainId(launch);
+  const networkName = historyNetworkNames[chainId];
   const resourceIdentity = launchResourceIdentity(launch);
   return (
     <section
@@ -2128,7 +2141,7 @@ function ProjectMetadataReview({
           <strong>${token.symbol}</strong>
         </div>
       </div>
-      <p className={styles.projectNetwork}>{chain.name} · {chain.id}</p>
+      <p className={styles.projectNetwork}>{networkName} · {chainId}</p>
       {presentation.description ? (
         <div className={styles.projectDescription}>
           <strong>Bio</strong>
@@ -2178,7 +2191,7 @@ function ProjectMetadataReview({
       <dl className={styles.projectRequirements}>
         <div className={styles.projectChain}>
           <dt>Chain</dt>
-          <dd>{chain.name} · {chain.id}</dd>
+          <dd>{networkName} · {chainId}</dd>
         </div>
         <div data-complete={requirements.name ? "true" : "false"}>
           <dt>Name</dt>
@@ -3728,6 +3741,7 @@ export function DeveloperLaunchHistory({
           {launches.filter(launch => !detailOnly || launchResourceIdentity(launch) === initialLaunchId).map((launch) => {
             const key = launchResourceKey(launch);
             const resourceIdentity = launchResourceIdentity(launch);
+            const chainId = launchHistoryChainId(launch);
             const reviewLaunch = reviewResourceForLaunch(
               launch,
               hydratedReviews[key],
@@ -3828,7 +3842,7 @@ export function DeveloperLaunchHistory({
                   && launch.manualReview && customLaunchReviewAllowsSigning(launch.manualReview)
                   ? <button className={styles.walletButton} type="button" disabled aria-busy="true">Preparing your launch…</button> : null}
                 {launchErrors[key] ? <p className={styles.inlineError} role="alert">{launchFeedback(launchErrors[key])}</p> : null}
-                {launch.status === "finalized" ? <CustomLaunchCompletion chainId={launch.routeId === "custom-launch:create:v4" ? "4663" : initialLaunchChainId === "99901" ? "99901" : initialLaunchChainId === "999" ? "999" : initialLaunchChainId === "8453" ? "8453" : "1"}
+                {launch.status === "finalized" ? <CustomLaunchCompletion chainId={chainId}
                   launchId={launch.onchainLaunchId} controller={launch.ownerWallet} transactionHash={transactionHash} /> : null}
                 {reviewLaunch.status === "finalized" && reviewLaunch.sourceVerification ? (
                   <LaunchSourceResults source={reviewLaunch.sourceVerification} />
@@ -3836,8 +3850,8 @@ export function DeveloperLaunchHistory({
                 {launch.manualReview ? <CustomLaunchDiscussion review={launch.manualReview} launchId={resourceIdentity} onUpdated={refresh} /> : null}
                 <details className={styles.launchReview}>
                   <summary>Details and review</summary>
-                <CustomLaunchProgress status={launch.status} review={launch.manualReview} launchId={resourceIdentity} chainId={launch.routeId === "custom-launch:create:v4" ? "4663" : initialLaunchChainId === "99901" ? "99901" : initialLaunchChainId === "999" ? "999" : initialLaunchChainId === "8453" ? "8453" : "1"} />
-                {launchErrors[key] ? <pre>{safeDeveloperDetails(launchErrors[key],launch.routeId === "custom-launch:create:v4" ? "4663" : initialLaunchChainId === "99901" ? "99901" : initialLaunchChainId === "999" ? "999" : initialLaunchChainId === "8453" ? "8453" : "1")}</pre> : null}
+                <CustomLaunchProgress status={launch.status} review={launch.manualReview} launchId={resourceIdentity} chainId={chainId} />
+                {launchErrors[key] ? <pre>{safeDeveloperDetails(launchErrors[key],chainId)}</pre> : null}
                 <CustomLaunchAssessment value={launch.output?.reviewReadiness} review={launch.manualReview} subjectHash={launch.manualReview?.subjectHash} chainId={launch.manualReview?.chainId} tradeChecks={launch.manualReview?.tradeChecks} />
                 <details className={styles.detailDisclosure}>
                   <summary>Request details</summary>
@@ -3992,7 +4006,7 @@ export function DeveloperLaunchHistory({
                       </div>
                       <div>
                         <dt>Network</dt>
-                        <dd>Ethereum mainnet · chain {fundingReview.chainId}</dd>
+                        <dd>{historyNetworkNames[fundingReview.chainId]} · chain {fundingReview.chainId}</dd>
                       </div>
                       <div>
                         <dt>Valid after</dt>
@@ -4056,7 +4070,7 @@ export function DeveloperLaunchHistory({
                       <strong>Router transaction</strong>
                     </div>
                     <p>
-                      This is the irreversible Ethereum Mainnet transaction.
+                      This transaction on {historyNetworkNames[routerReview.walletAction.chainId]} is irreversible.
                       Your wallet will show gas and the exact native value before
                       you choose whether to send it. Programmable never signs or
                       broadcasts it automatically.
@@ -4064,7 +4078,7 @@ export function DeveloperLaunchHistory({
                     <dl className={styles.reviewGrid}>
                       <div>
                         <dt>Network</dt>
-                        <dd>Ethereum mainnet</dd>
+                        <dd>{historyNetworkNames[routerReview.walletAction.chainId]} · {routerReview.walletAction.chainId}</dd>
                       </div>
                       <div>
                         <dt>Native value</dt>
