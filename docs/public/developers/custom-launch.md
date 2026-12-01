@@ -135,7 +135,7 @@ Finalized launches become eligible for Explore and the connected wallet's Profil
 
 ## Ethereum Custom
 
-Ethereum Mainnet uses V3 with chain ID `1`. Before packing, read `profile.profileVersion` from [Ethereum capabilities](https://api.programmable.market/v3/capabilities). For a new request, require `profile.productionLaunchAuthorized` to be true and the selected version to appear in `requestProfiles.freshSubmissionExactVersions`. Use the [3.6.0 request schema](https://raw.githubusercontent.com/programmablehq/PROGRAMMABLE/production/public/openapi/custom-launch-v3.6.1.json) for profile `3.6.0` and the [3.3.0 request schema](https://raw.githubusercontent.com/programmablehq/PROGRAMMABLE/production/public/openapi/custom-launch-v3.json) for profile `3.3.0`.
+Ethereum Mainnet uses V3 with chain ID `1`. Before packing, read `profile.profileVersion` from [Ethereum capabilities](https://api.programmable.market/v3/capabilities). For a new request, require `profile.productionLaunchAuthorized` to be true and the selected version to appear in `requestProfiles.freshSubmissionExactVersions`. Use the [3.6.0 request schema](https://raw.githubusercontent.com/programmablehq/PROGRAMMABLE/production/public/openapi/custom-launch-v3.6.2.json) for profile `3.6.0` and the [3.3.0 request schema](https://raw.githubusercontent.com/programmablehq/PROGRAMMABLE/production/public/openapi/custom-launch-v3.json) for profile `3.3.0`.
 
 Existing V1 and V2 requests can still be read. New requests to those versions return non-retryable `409 CUSTOM_LAUNCH_V1_READ_ONLY` or `409 CUSTOM_LAUNCH_V2_READ_ONLY`.
 

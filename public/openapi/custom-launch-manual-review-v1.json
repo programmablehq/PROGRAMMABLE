@@ -1,0 +1,243 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Programmable Custom Launch manual review",
+  "description": "Review of the submitted contract version. The review target and the wallet signing deadline are separate timestamps.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "reviewId",
+    "subjectHash",
+    "chainId",
+    "controller",
+    "state",
+    "revision",
+    "submittedAt",
+    "approvedAt",
+    "expiresAt",
+    "reason"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": "programmable.custom-launch-manual-review.v1"
+    },
+    "reviewId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "subjectHash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "chainId": {
+      "enum": [
+        "1",
+        "4663",
+        "8453",
+        "999",
+        "99901"
+      ]
+    },
+    "controller": {
+      "type": "string",
+      "pattern": "^0x[0-9a-fA-F]{40}$"
+    },
+    "state": {
+      "enum": [
+        "pending",
+        "approved",
+        "rejected",
+        "expired"
+      ]
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "submittedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "approvedAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "expiresAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "reason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "requiresRepack": {
+      "type": "boolean"
+    },
+    "reviewDueAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "reviewOverdue": {
+      "type": "boolean"
+    },
+    "launchRequestedAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "launchDeadline": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "discussion": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "$ref": "#/$defs/message"
+      }
+    },
+    "tradeChecks": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "schemaVersion"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "programmable.review-trade-report.v4"
+        }
+      },
+      "description": "Trade report recorded for the reviewed revision."
+    },
+    "supersededBy": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "reviewId",
+        "launchId"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "reviewId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "launchId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "clausProfile": {
+      "$ref": "#/$defs/partnerProfile"
+    }
+  },
+  "$defs": {
+    "message": {
+      "type": "object",
+      "required": [
+        "revision",
+        "createdAt",
+        "author",
+        "message",
+        "links"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "author": {
+          "enum": [
+            "applicant",
+            "reviewer"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "links": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^[Hh][Tt][Tt][Pp][Ss]:",
+            "maxLength": 2048
+          }
+        }
+      }
+    },
+    "partnerProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "profileId",
+        "policyHash",
+        "partnerId",
+        "kernelSourceHash",
+        "policyOwner",
+        "policyExecutor"
+      ],
+      "properties": {
+        "profileId": {
+          "const": "programmable.claus-quote.v1"
+        },
+        "policyHash": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "partnerId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kernelSourceHash": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "policyOwner": {
+          "type": "string",
+          "pattern": "^0x[0-9a-fA-F]{40}$"
+        },
+        "policyExecutor": {
+          "type": "string",
+          "pattern": "^0x[0-9a-fA-F]{40}$"
+        },
+        "receipt": {
+          "type": "object"
+        },
+        "reviewId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "subjectHash": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      }
+    }
+  }
+}

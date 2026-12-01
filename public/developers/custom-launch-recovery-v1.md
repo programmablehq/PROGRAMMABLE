@@ -31,6 +31,15 @@ The website reads existing owner-authorized status endpoints while visible, disp
 
 ## Approval windows
 
+When you read an existing graph launch, `manualReview.state` gives the review decision and `manualReview.reviewDueAt` gives the review target. Resources created before manual review can omit `manualReview`. Use the status response schema for the chain you submitted on.
+
+| Chain | OpenAPI reference |
+| --- | --- |
+| Ethereum · `1` | [Ethereum 3.6.2](../openapi/custom-launch-v3.6.2.json) |
+| Base · `8453` | [Base 1.1.2](../openapi/base-custom-launch-v1.1.2.json) |
+| HyperEVM · `999` | [HyperEVM 1.1.2](../openapi/hyperevm-custom-launch-v1.1.2.json) |
+| Elysium · `99901` | [Elysium 1.1.2](../openapi/elysium-custom-launch-v1.1.2.json) |
+
 The review target is 24 hours after submission. An overdue review remains open until a reviewer decides. Approval gives the team 24 hours to start and complete wallet signing. `Programmable-Next-Action: start_launch` means the controller should open its wallet handoff and select **Start launch**, or its agent should call `POST /v1/custom-launch-reviews/start` with `chainId` and `launchId` using the submitting wallet API key. Poll the same resource for the prepared wallet action.
 
 On the current contracts, `launchDeadline` equals `manualReview.expiresAt`, 24 hours after approval. Start does not extend the approval. Previously issued transactions retain their original deadlines. If `manualReview.requiresRepack` is true or the API returns `REVIEW_REPLAN_REQUIRED`, repack against the current live contracts and submit for a new review. Repeating start does not extend it. An expired transaction still needs the documented recovery path. Do not change calldata, resubmit or send a second transaction while an earlier send is unresolved.
