@@ -45,7 +45,25 @@ test("wallet history polls and paginates only the selected chain", async ({ page
   const more = workspace.getByRole("button", { name: "Load more launches" });
   const takeReads = () => page.evaluate(() => window.__customLaunchFixture.historyReads.splice(0));
 
-  await expect(workspace.getByRole("status")).toHaveText("3 launches");
+  await expect(workspace.getByRole("status")).toHaveText("4 launches");
+  expect((await takeReads()).map(read => read.source)).toEqual(["combined", "8453", "999", "99901", "custom_launch_plan_v1", "multi_role_v2"]);
+  await chain.selectOption("1");
+  await expect(workspace.getByRole("status")).toHaveText("1 launch");
+  await more.click();
+  await expect(more).toHaveCount(0);
+  expect(await takeReads()).toEqual([{ source: "1", cursor: null }, { source: "1", cursor: "next-1" }]);
+
+  await chain.selectOption("4663");
+  await expect(more).toBeEnabled();
+  expect(await takeReads()).toEqual([
+    { source: "4663", cursor: null }, { source: "custom_launch_plan_v1", cursor: null }, { source: "multi_role_v2", cursor: null },
+  ]);
+  await chain.selectOption("1");
+  await expect(workspace.getByRole("status")).toHaveText("1 launch");
+  await expect(more).toHaveCount(0);
+  expect(await takeReads()).toEqual([{ source: "1", cursor: null }]);
+  await chain.selectOption("all");
+  await expect(more).toBeEnabled();
   expect((await takeReads()).map(read => read.source)).toEqual(["combined", "8453", "999", "99901", "custom_launch_plan_v1", "multi_role_v2"]);
   await chain.selectOption("99901");
   await expect(workspace.getByRole("status")).toHaveText("1 launch");

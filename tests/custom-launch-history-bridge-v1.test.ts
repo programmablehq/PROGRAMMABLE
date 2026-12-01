@@ -460,7 +460,7 @@ describe("developer launch history same-origin bridge", () => {
     fetchBackend.mockResolvedValue(new Response(null, { status: 404 }));
   });
 
-  it.each(["8453", "999", "99901"])("reports a missing chain %s wallet route instead of an empty history", async chainId => {
+  it.each(["4663", "8453", "999", "99901"])("reports a missing chain %s wallet route instead of an empty history", async chainId => {
     const response = await bridge().list(new Request(
       `https://programmable.market/api/developer/custom-launches?walletAddress=${WALLET}&chainId=${chainId}`,
     ));
@@ -634,6 +634,28 @@ describe("developer launch history same-origin bridge", () => {
     ), V3_LAUNCH_ID);
     expect(response.status).toBe(503);
     expect(fetchBackend).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["1", "4663"])("reads only the selected chain %s when the other chain is unavailable", async chainId => {
+    const ethereum = chainId === "1";
+    const paths = ethereum
+      ? ["/v1/wallet-admin/custom-launches", "/v2/wallet-admin/custom-launches", "/v3/wallet-admin/custom-launches"]
+      : ["/v4/chains/4663/wallet-admin/custom-launches"];
+    fetchBackend.mockImplementation(async (url: URL) => {
+      if (!paths.includes(url.pathname)) return new Response(null, { status: 503 });
+      const page = { launches: [], nextCursor: null };
+      if (url.pathname.startsWith("/v1/")) return backendJson({ ...page, launches: [launch()] });
+      if (url.pathname.startsWith("/v2/")) return backendJsonV2(page);
+      if (url.pathname.startsWith("/v3/")) return backendJsonV3(page);
+      return backendJsonV4({ ...page, launches: [launchSummaryV4()] });
+    });
+    const response = await bridge().list(new Request(
+      `https://programmable.market/api/developer/custom-launches?walletAddress=${WALLET}&chainId=${chainId}`,
+    ));
+    expect(response.status).toBe(200);
+    expect((await response.json()).launches.map((item: { launchId: string }) => item.launchId))
+      .toEqual([ethereum ? launch().launchId : V4_LAUNCH_ID]);
+    expect(fetchBackend.mock.calls.map(([url]) => url.pathname)).toEqual(paths);
   });
 
   it("starts independent history versions before a slow version finishes", async () => {
