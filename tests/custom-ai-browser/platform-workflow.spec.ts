@@ -247,8 +247,11 @@ test("retries the same reservation after a lost response without reading a reduc
    if(attempts.length===1){await route.fetch();return route.abort("failed");}return route.continue();
   });
   await page.goto(origin);await page.getByRole("button",{name:"New project",exact:true}).click();await page.getByRole("textbox",{name:"Message your project"}).fill("Save this request once.");await page.getByRole("button",{name:"Send",exact:true}).click();await expect(page.getByRole("alert")).toBeVisible();
-  await page.getByRole("button",{name:"Send",exact:true}).click();await expect(page.getByRole("button",{name:"Stop",exact:true})).toBeVisible();
-  expect(attempts).toHaveLength(2);expect(attempts[1]).toEqual(attempts[0]);expect(attempts[0].budgetUnits).toBe(6);expect(usageReads).toBe(1);
+  const composer=page.getByRole("textbox",{name:"Message your project"});
+  await composer.fill("Leave this question for the next turn.");
+  await page.getByRole("button",{name:"Retry saved message",exact:true}).click();await expect(page.getByRole("button",{name:"Stop",exact:true})).toBeVisible();
+  await expect(composer).toHaveValue("Leave this question for the next turn.");
+  expect(attempts).toHaveLength(2);expect(attempts[1]).toEqual(attempts[0]);expect(attempts[0].prompt).toBe("Save this request once.");expect(attempts[0].budgetUnits).toBe(6);expect(usageReads).toBe(1);
   await page.getByRole("button",{name:"Stop",exact:true}).click();
  }finally{await request.post(`${origin}/fixture/pause`,{data:{paused:false}});}
 });
