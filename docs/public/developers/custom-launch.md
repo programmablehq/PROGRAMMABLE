@@ -6,7 +6,7 @@ description: Custom Launch requirements, API access, request handling and wallet
 
 Custom Launch deploys your token, hook and supporting contracts through the Programmable Launch Stamp Router. The API checks the deployment request and prepares a transaction. The controller wallet reviews, signs and sends it.
 
-Start with [Launch through the API](custom-launch-quickstart.md) for new Robinhood projects. The [Custom Launch Plan guide](https://api.programmable.market/v4/chains/4663/custom-launch-contract/guide.md) contains the live schema and agent instructions. The [versioned reference](https://programmable.market/developers/custom-launch-api-v1.md) and profile-based V4 details below remain for existing launch history and recovery.
+Start with [Launch through the API](custom-launch-quickstart.md) for new Robinhood projects. The [Custom Launch Plan guide](https://api.programmable.market/v4/chains/4663/custom-launch-contract/guide.md) contains the live schema and agent instructions. The [versioned reference](https://github.com/programmablehq/PROGRAMMABLE/blob/production/public/developers/custom-launch-api-v1.md) and profile-based V4 details below remain for existing launch history and recovery.
 
 For a new project on another network, use its own guide: [Ethereum](#ethereum-custom), [Base](base-custom-launch.md) or [HyperEVM](hyperevm-custom-launch.md). Their current schemas and deployment bindings are separate from the Robinhood history below.
 
@@ -135,7 +135,7 @@ Finalized launches become eligible for Explore and the connected wallet's Profil
 
 ## Ethereum Custom
 
-Ethereum Mainnet uses V3 with chain ID `1`. Before packing, read `profile.profileVersion` from [Ethereum capabilities](https://api.programmable.market/v3/capabilities). For a new request, require `profile.productionLaunchAuthorized` to be true and the selected version to appear in `requestProfiles.freshSubmissionExactVersions`. Use the [3.6.0 request schema](https://programmable.market/openapi/custom-launch-v3.6.json) for profile `3.6.0` and the [3.3.0 request schema](https://programmable.market/openapi/custom-launch-v3.json) for profile `3.3.0`.
+Ethereum Mainnet uses V3 with chain ID `1`. Before packing, read `profile.profileVersion` from [Ethereum capabilities](https://api.programmable.market/v3/capabilities). For a new request, require `profile.productionLaunchAuthorized` to be true and the selected version to appear in `requestProfiles.freshSubmissionExactVersions`. Use the [3.6.0 request schema](https://raw.githubusercontent.com/programmablehq/PROGRAMMABLE/production/public/openapi/custom-launch-v3.6.1.json) for profile `3.6.0` and the [3.3.0 request schema](https://raw.githubusercontent.com/programmablehq/PROGRAMMABLE/production/public/openapi/custom-launch-v3.json) for profile `3.3.0`.
 
 Existing V1 and V2 requests can still be read. New requests to those versions return non-retryable `409 CUSTOM_LAUNCH_V1_READ_ONLY` or `409 CUSTOM_LAUNCH_V2_READ_ONLY`.
 

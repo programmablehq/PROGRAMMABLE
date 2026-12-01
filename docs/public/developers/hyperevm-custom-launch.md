@@ -11,13 +11,13 @@ Start with [live capabilities](https://api.programmable.market/v4/chains/999/cap
 ## Prepare and launch
 
 1. Create a wallet API key in the [HyperEVM setup](https://programmable.market/developers/api-keys?guide=custom-hook&chainId=999) with `custom-launch:create` and `custom-launch:read`. The request's launch wallet must match the key's wallet.
-2. Fund that wallet with HYPE on HyperEVM for the launch, initial liquidity and gas. Activate the same wallet on HyperCore and enable large transactions before deployment. The [versioned guide](https://programmable.market/developers/hyperevm-custom-launch-api-v1.md#first-hyperevm-launch) explains this one-time setup and the client helper.
+2. Fund that wallet with HYPE on HyperEVM for the launch, initial liquidity and gas. Activate the same wallet on HyperCore and enable large transactions before deployment. The [versioned guide](https://github.com/programmablehq/PROGRAMMABLE/blob/production/public/developers/hyperevm-custom-launch-api-v1.md#first-hyperevm-launch) explains this one-time setup and the client helper.
 3. Prepare the complete source and compiler package, token artwork, project links and HyperEVM configuration. Preflight it through `POST /v4/chains/999/custom-launches/preflight`.
 4. Submit the same package through `POST /v4/chains/999/custom-launches` with a stable `Idempotency-Key`. Keep the returned request ID and follow its review feedback. After an uncertain response, retry the exact bytes and key.
 5. After approval, open the returned wallet handoff. Check HyperEVM, the controller wallet, destination, value and calldata before signing. An API key cannot sign or broadcast for the wallet.
 6. Follow `GET /v4/chains/999/custom-launches/{launchId}` until finalized. Keep the original transaction hash while it is pending; do not send a second transaction to repair an unknown result.
 
-The [versioned API guide](https://programmable.market/developers/hyperevm-custom-launch-api-v1.md) contains exact request formats, protection and fee requirements, contract bindings, and client instructions. The [OpenAPI reference](https://programmable.market/openapi/hyperevm-custom-launch-v1.json) defines the routes and fields. Use these bindings rather than copying addresses from another chain.
+The [versioned API guide](https://github.com/programmablehq/PROGRAMMABLE/blob/production/public/developers/hyperevm-custom-launch-api-v1.md) contains exact request formats, protection and fee requirements, contract bindings, and client instructions. The [OpenAPI reference](https://raw.githubusercontent.com/programmablehq/PROGRAMMABLE/production/public/openapi/hyperevm-custom-launch-v1.1.json) defines the routes and fields. Use these bindings rather than copying addresses from another chain.
 
 ## Trade and claim fees
 
