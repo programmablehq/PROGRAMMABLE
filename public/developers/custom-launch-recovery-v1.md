@@ -35,7 +35,7 @@ When you read an existing graph launch, `manualReview.state` gives the review de
 
 | Chain | OpenAPI reference |
 | --- | --- |
-| Ethereum · `1` | [Ethereum 3.6.2](../openapi/custom-launch-v3.6.2.json) |
+| Ethereum · `1` | [Ethereum 3.6.3](../openapi/custom-launch-v3.6.3.json) |
 | Base · `8453` | [Base 1.1.2](../openapi/base-custom-launch-v1.1.2.json) |
 | HyperEVM · `999` | [HyperEVM 1.1.2](../openapi/hyperevm-custom-launch-v1.1.2.json) |
 | Elysium · `99901` | [Elysium 1.1.2](../openapi/elysium-custom-launch-v1.1.2.json) |
