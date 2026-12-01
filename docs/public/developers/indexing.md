@@ -1,5 +1,5 @@
 ---
-description: Index Programmable launches on Ethereum, Robinhood Chain, Base and HyperEVM
+description: Index Programmable launches on Ethereum, Robinhood Chain, Base, HyperEVM and Elysium
 ---
 
 # Index launches
@@ -8,7 +8,7 @@ Use this guide to add Programmable coins to a wallet, explorer or trading termin
 
 A coin is identified by **chain ID + token address**. A verified launch record proves its Programmable origin. Prices, images and trading routes are added separately.
 
-Base and HyperEVM Custom Launches use their chain-qualified finalized feeds. Module Mode remains on Ethereum and Robinhood Chain.
+Base, HyperEVM and Elysium each publish a chain-specific feed of finalized Custom Launches. Module Mode runs on Ethereum and Robinhood Chain.
 
 ## Choose your integration
 
@@ -20,6 +20,7 @@ Base and HyperEVM Custom Launches use their chain-qualified finalized feeds. Mod
 | Custom Launch | Robinhood Chain · `4663` | [Robinhood Custom indexing](robinhood-terminal-indexer.md). Read finalized projections and retain the historical source adapters. |
 | Custom Launch | Base · `8453` | [Base Custom indexing](base-custom-launch.md#index-base-launches). Follow the finalized feed with its Base Router binding and independent finality evidence. |
 | Custom Launch | HyperEVM · `999` | [HyperEVM Custom indexing](hyperevm-custom-launch.md#index-hyperevm-launches). Follow the finalized feed with its HyperEVM Router binding and independent HyperBFT finality evidence. |
+| Custom Launch | Elysium · `99901` | [Elysium Custom indexing](elysium-custom-launch.md#index-elysium-launches). Check the Elysium Router binding and the finalized checkpoint agreed by both providers. |
 
 For older Robinhood Module Mode launches, retain the [Native and Engine adapter](module-mode-indexing.md). A new module within the same interface does not need a name-based allowlist. A new source interface needs its own adapter.
 

@@ -5,7 +5,7 @@ Use the guide for your task and network: Ethereum Mainnet (`1`), Robinhood Chain
 | Task | Guide |
 | --- | --- |
 | Launch your own contracts | [Custom Launch quickstart](custom-launch-quickstart.md) |
-| Launch on Base, HyperEVM or Elysium | [Base](base-custom-launch.md) · [HyperEVM](hyperevm-custom-launch.md) · [Elysium](https://programmable.market/developers/elysium-custom-launch-api-v1.md) |
+| Launch on Base, HyperEVM or Elysium | [Base](base-custom-launch.md) · [HyperEVM](hyperevm-custom-launch.md) · [Elysium](elysium-custom-launch.md) |
 | Check request fields and errors | [Custom Launch API](custom-launch.md) |
 | Add coins to a terminal, wallet or explorer | [Index launches](indexing.md) |
 | Find schemas, ABIs and client releases | [API reference](machine-readable.md) |

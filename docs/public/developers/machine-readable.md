@@ -20,6 +20,7 @@ Start with [product discovery](https://programmable.market/.well-known/programma
 | Custom Launch on Ethereum | [Ethereum capabilities](https://api.programmable.market/v3/capabilities) and the V3 profile selected by discovery |
 | Custom Launch on Base | [Base capabilities](https://api.programmable.market/v4/chains/8453/capabilities), [readiness](https://api.programmable.market/v4/chains/8453/readiness) and [OpenAPI](https://programmable.market/openapi/base-custom-launch-v1.json) |
 | Custom Launch on HyperEVM | [HyperEVM capabilities](https://api.programmable.market/v4/chains/999/capabilities), [readiness](https://api.programmable.market/v4/chains/999/readiness) and [OpenAPI](https://programmable.market/openapi/hyperevm-custom-launch-v1.json) |
+| Custom Launch on Elysium | [Elysium capabilities](https://api.programmable.market/v4/chains/99901/capabilities), [readiness](https://api.programmable.market/v4/chains/99901/readiness) and [OpenAPI](https://raw.githubusercontent.com/programmablehq/PROGRAMMABLE/production/public/openapi/elysium-custom-launch-v1.1.json) |
 
 The [Custom Launch guide](custom-launch.md) explains authentication, preparation, wallet confirmation and errors. The [versioned agent reference](https://programmable.market/developers/custom-launch-api-v1.md) retains exact commands and compatibility details.
 
