@@ -105,7 +105,7 @@ window.fetch = async (input, init) => {
     if (paginated && ["/api/developer/custom-launches", "/api/developer/custom-launch-plans"].includes(url.pathname)) {
       control.historyReads.push({ source, cursor });
     }
-    const nextCursor = paginated && !cursor && (source === "8453" || source === "multi_role_v2") ? "next-" + source : null;
+    const nextCursor = paginated && !cursor && ["combined", "1", "8453", "multi_role_v2"].includes(source) ? "next-" + source : null;
     if (url.pathname === "/api/custom-launch-reviews/start") {
       control.startCalls += 1;
       return Response.json({ ok: true });
@@ -142,7 +142,7 @@ window.fetch = async (input, init) => {
           launchRequestedAt: mode === "renewed-permit" && control.startCalls ? new Date(now * 1000).toISOString() : null,
           launchDeadline: mode === "renewed-permit" && control.startCalls ? new Date((now + 86400) * 1000).toISOString() : null } };
       return Response.json(url.pathname.endsWith(launchId) ? resource : { schemaVersion: "programmable.custom-launch-history.v1",
-        launches: chainId === "1" ? [] : [resource], nextCursor });
+        launches: chainId === "4663" || (chainId === "1" && !paginated) || cursor ? [] : [resource], nextCursor });
     }
   }
   if (url.pathname === "/api/launch-destination") return control.indexed ? Response.json({

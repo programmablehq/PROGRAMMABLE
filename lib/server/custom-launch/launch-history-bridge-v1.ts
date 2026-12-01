@@ -506,9 +506,14 @@ export function createDeveloperLaunchHistoryBridgeV1(input: Readonly<{
         const principal = await input.authenticator.authenticate(request);
         const walletAddress = requireLinkedWallet(principal, query.walletAddress);
         const expectedWallet = walletAddress.toLowerCase();
+        const ethereum = query.chainId === "1";
+        const robinhood = query.chainId === "4663";
+        const scopedV3Chain = ethereum || robinhood ? null : query.chainId;
         const readVersion = async (version: BackendHistoryVersion) => {
           const cursorState = query.cursor?.[version];
-          if (cursorState?.done || ((query.chainId === "8453" || query.chainId === "999" || query.chainId === "99901") && version !== "v3")) {
+          const outsideChain = (ethereum && version === "v4") || (robinhood && version !== "v4")
+            || (scopedV3Chain !== null && version !== "v3");
+          if (cursorState?.done || outsideChain) {
             return Object.freeze({
               version,
               launches: Object.freeze([] as DeveloperCustomLaunch[]),
@@ -517,8 +522,8 @@ export function createDeveloperLaunchHistoryBridgeV1(input: Readonly<{
             });
           }
           const backendUrl = new URL(
-            (query.chainId === "8453" || query.chainId === "999" || query.chainId === "99901") && version === "v3"
-              ? `/v4/chains/${query.chainId}/wallet-admin/custom-launches`
+            scopedV3Chain !== null
+              ? `/v4/chains/${scopedV3Chain}/wallet-admin/custom-launches`
               : version === "v4"
               ? "/v4/chains/4663/wallet-admin/custom-launches"
               : `/${version}/wallet-admin/custom-launches`,
@@ -535,8 +540,8 @@ export function createDeveloperLaunchHistoryBridgeV1(input: Readonly<{
           );
           if (!read.ok) {
             const backend = read.response;
-            // Only optional Ethereum history versions can be absent.
-            const legacyRouteMissing = query.chainId === "1" && version !== "v1" && backend.status === 404;
+            // Preserve optional legacy versions on the combined and Ethereum lists.
+            const legacyRouteMissing = (query.chainId === null || ethereum) && version !== "v1" && backend.status === 404;
             if (legacyRouteMissing) {
               discardBodyV1(backend);
             } else {
@@ -582,7 +587,7 @@ export function createDeveloperLaunchHistoryBridgeV1(input: Readonly<{
             version === "v4"
               ? parseLaunchSummaryV4(launch, expectedWallet)
               : parseLaunch(launch, expectedWallet, version, {
-                  requireAuthorizedArtifactBinding: false, chainId: query.chainId,
+                  requireAuthorizedArtifactBinding: false, chainId: scopedV3Chain ?? "1",
                 })
           ));
           const nextCursor = record.nextCursor === null
@@ -913,8 +918,8 @@ function exactHistoryQuery(request: Request) {
   if (walletAddress === null) {
     throw new BrowserRequestErrorV1(400, "request_schema_invalid");
   }
-  const chainId = search.get("chainId") ?? "1";
-  if (chainId !== "1" && chainId !== "8453" && chainId !== "999" && chainId !== "99901") throw new BrowserRequestErrorV1(400, "request_schema_invalid");
+  const chainId = search.get("chainId");
+  if (chainId !== null && chainId !== "1" && chainId !== "4663" && chainId !== "8453" && chainId !== "999" && chainId !== "99901") throw new BrowserRequestErrorV1(400, "request_schema_invalid");
   const limitValue = search.get("limit");
   const limit = limitValue === null
     ? DEFAULT_PAGE_SIZE

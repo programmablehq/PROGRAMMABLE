@@ -13,19 +13,19 @@ type Props = DeveloperLaunchHistoryProps & {
   openWallet(): void;
   sendUniversalLaunchWalletAction?: ComponentProps<typeof DeveloperUniversalLaunchHistory>["sendWallet"];
 };
-type HistorySource = LaunchOverviewSource | "base" | "hyperevm" | "elysium";
+type HistorySource = LaunchOverviewSource | LaunchOverviewItem["chainId"];
 type HistoryCursors = Partial<Record<HistorySource, string | null>>;
 type SelectedLaunch = LaunchOverviewItem & { historicalDetail?: LaunchResource };
-type HistoryChain = "all" | "1" | "4663" | "8453" | "999" | "99901";
-const sources = ["legacy", "base", "hyperevm", "elysium", "custom_launch_plan_v1", "multi_role_v2"] as const;
+type HistoryChain = "all" | LaunchOverviewItem["chainId"];
+const sources = ["legacy", "8453", "999", "99901", "custom_launch_plan_v1", "multi_role_v2"] as const;
 // The legacy list covers Ethereum v1–v3 and Robinhood v4.
 const sourcesByChain: Record<HistoryChain, readonly HistorySource[]> = {
   all: sources,
-  "1": ["legacy"],
-  "4663": ["legacy", "custom_launch_plan_v1", "multi_role_v2"],
-  "8453": ["base"],
-  "999": ["hyperevm"],
-  "99901": ["elysium"],
+  "1": ["1"],
+  "4663": ["4663", "custom_launch_plan_v1", "multi_role_v2"],
+  "8453": ["8453"],
+  "999": ["999"],
+  "99901": ["99901"],
 };
 export function DeveloperLaunchWorkspace(props: Props) {
   const [items, setItems] = useState<LaunchOverviewItem[]>([]), [selected, setSelected] = useState<SelectedLaunch | null>(null);
@@ -39,17 +39,15 @@ export function DeveloperLaunchWorkspace(props: Props) {
   useEffect(() => { tokens.current = { access: props.getAccessToken, identity: props.getIdentityToken }; }, [props.getAccessToken, props.getIdentityToken]);
   const cooldown = useRef(0), inFlight = useRef<AbortController | null>(null), deepLinkDone = useRef(false);
   const read = useCallback(async (source: HistorySource, headers: Headers, signal: AbortSignal, cursor?: string | null, id?: string | null) => {
-    const legacy = source === "legacy" || source === "base" || source === "hyperevm" || source === "elysium";
+    const legacy = source !== "custom_launch_plan_v1" && source !== "multi_role_v2";
     const query = new URLSearchParams({ walletAddress: props.account });
     if (!legacy) query.set("source", source);
-    if (source === "base") query.set("chainId", "8453");
-    if (source === "elysium") query.set("chainId", "99901");
-    if (source === "hyperevm") query.set("chainId", "999");
     if (cursor) query.set("cursor", cursor);
     if (legacy) {
+      // The Robinhood detail route takes version=v4. Its list takes chainId=4663.
+      if (source !== "legacy" && !(id && source === "4663")) query.set("chainId", source);
       if (!id) query.set("limit", "5");
-      else if (source === "legacy" && props.initialLaunchChainId === null) query.set("chainId", "1");
-      else query.set("version", source === "legacy" ? "v4" : "v3");
+      else if (source !== "1") query.set("version", source === "4663" ? "v4" : "v3");
     }
     const response = await fetch(`/api/developer/${legacy ? "custom-launches" : "custom-launch-plans"}${id ? `/${encodeURIComponent(id)}` : ""}?${query}`, {
       cache: "no-store", redirect: "error", headers, signal: AbortSignal.any([signal, AbortSignal.timeout(launchHistoryRefreshTimeoutMs)]) });
@@ -64,7 +62,7 @@ export function DeveloperLaunchWorkspace(props: Props) {
     }
     const now = Date.now();
     if (legacy) {
-      const chainId = source === "base" ? "8453" : source === "hyperevm" ? "999" : source === "elysium" ? "99901" : "1";
+      const chainId = source === "4663" || source === "legacy" ? "1" : source;
       const launch = id ? parseLaunch(body, props.account, chainId) : null;
       const page = id ? launch ? { launches: [launch], nextCursor: null } : null : parseHistoryPage(body, props.account, chainId);
       if (!page) throw new Error("API_RESPONSE_INVALID");
@@ -74,7 +72,7 @@ export function DeveloperLaunchWorkspace(props: Props) {
     }
     const page = parseEntries(body, props.account);
     return { source, items: page.entries.map(item => launchOverviewItem(item.resource, source, now)), nextCursor: page.nextCursor };
-  }, [props.account, props.initialLaunchChainId]);
+  }, [props.account]);
   const load = useCallback(async (pollSignal?: AbortSignal, more?: HistoryCursors) => {
     if (pollSignal?.aborted || (pollSignal && inFlight.current && !inFlight.current.signal.aborted)) return;
     if (pollSignal && Date.now() < cooldown.current) return;
