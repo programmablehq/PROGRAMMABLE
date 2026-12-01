@@ -5,6 +5,12 @@ export type LaunchOverviewSource = "legacy" | "custom_launch_plan_v1" | "multi_r
 export type LaunchOverviewItem = { id: string; source: LaunchOverviewSource; chainId: "1" | "4663" | "8453" | "999" | "99901"; name: string; symbol: string; image: string | null;
   createdAt: string; status: string; next: string; version?: "v1" | "v2" | "v3" | "v4"; };
 const object = (value: unknown): Record<string, unknown> => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+export function launchHistoryChainId(resource: { routeId?: unknown; chainId?: unknown; manualReview?: unknown }): LaunchOverviewItem["chainId"] {
+  if (resource.routeId === "custom-launch:create:v4") return "4663";
+  const network = resource.chainId ?? object(resource.manualReview).chainId;
+  return network === "8453" || network === "999" || network === "99901" ? network : "1";
+}
+
 export function launchOverviewItem(resource: Record<string, unknown>, source: LaunchOverviewSource, now: number): LaunchOverviewItem {
   const id = String(resource.planId ?? resource.launchId ?? resource.requestId);
   if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/iu.test(id)) throw new Error("Invalid launch identity");
@@ -12,7 +18,7 @@ export function launchOverviewItem(resource: Record<string, unknown>, source: La
   const metadata = object(resource.projectMetadata), token = object(metadata.token), presentation = object(metadata.presentation);
   const publication = source === "legacy" ? { ...token, imageUrl: object(presentation.image).uri } : Object.keys(plan).length ? object(plan.publication) : summary;
   const version = source === "legacy" ? String(resource.routeId).split(":").at(-1) as LaunchOverviewItem["version"] : undefined;
-  const chainId = source !== "legacy" || version === "v4" ? "4663" : object(resource.manualReview).chainId === "99901" ? "99901" : object(resource.manualReview).chainId === "999" ? "999" : object(resource.manualReview).chainId === "8453" ? "8453" : "1";
+  const chainId = source === "legacy" ? launchHistoryChainId(resource) : "4663";
   const raw = String(resource.status), steps = Array.isArray(resource.steps) ? resource.steps : [];
   const execution = launchExecutionProgress(raw);
   let status = execution?.status ?? "Preparing";
