@@ -1,4 +1,4 @@
-import { rootCertificates } from "node:tls";
+import { TEST_CA } from "../fixtures/current-root-ca";
 
 import { describe, expect, it, vi } from "vitest";
 
@@ -14,7 +14,6 @@ const gitHead = "a".repeat(40);
 const targetUrl = "https://programmable-git-codex.vercel.app/";
 const vercelDeploymentId = `dpl_${"A".repeat(24)}`;
 const captureNonce = `0x${"12".repeat(32)}`;
-const TEST_CA = rootCertificates[0]!;
 const bytes32 = (byte: string) => `0x${byte.repeat(64)}`;
 const address = (index: number) =>
   `0x${index.toString(16).padStart(40, "0")}` as `0x${string}`;

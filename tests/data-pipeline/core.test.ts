@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { rootCertificates } from "node:tls";
+import { TEST_CA } from "../fixtures/current-root-ca";
 
 vi.mock("server-only", () => ({}));
 
@@ -50,7 +50,7 @@ describe("data-pipeline configuration", () => {
         "postgres://postgres.project:password@aws-0-eu-central-1.pooler.supabase.com:6543/postgres?sslmode=verify-full",
       PROGRAMMABLE_RELEASE_PROBE_DATABASE_URL:
         "postgres://probe.project:password@aws-0-eu-central-1.pooler.supabase.com:6543/postgres?sslmode=verify-full",
-      PROGRAMMABLE_POSTGRES_SSL_CA_PEM: rootCertificates[0],
+      PROGRAMMABLE_POSTGRES_SSL_CA_PEM: TEST_CA,
       PROGRAMMABLE_ENVIO_GRAPHQL_URL: "https://envio.example/graphql",
       PROGRAMMABLE_UNISWAP_GRAPH_BASE_URL: "https://gateway.thegraph.com",
       UNISWAP_V4_SUBGRAPH_API_KEY: "legacy-server-only-graph-key",
@@ -60,7 +60,7 @@ describe("data-pipeline configuration", () => {
     expect(config.flags.INDEXED_READ_LIVE_FALLBACK_ENABLED).toBe(false);
     expect(config.postgres.maxConnections).toBe(4);
     expect(config.postgres.connectTimeoutMs).toBe(900);
-    expect(config.postgres.sslCaPem).toBe(rootCertificates[0]);
+    expect(config.postgres.sslCaPem).toBe(TEST_CA);
     expect(config.postgres.releaseProbeConnectionString).toContain(
       "probe.project",
     );
@@ -114,7 +114,7 @@ describe("data-pipeline configuration", () => {
     ).toThrowError(DataPipelineError);
     expect(() =>
       loadDataPipelineConfig({
-        PROGRAMMABLE_POSTGRES_SSL_CA_PEM: rootCertificates[0],
+        PROGRAMMABLE_POSTGRES_SSL_CA_PEM: TEST_CA,
       }),
     ).toThrowError(DataPipelineError);
     expect(() =>
@@ -236,7 +236,7 @@ describe("data-pipeline configuration", () => {
     expect(() =>
       loadDataPipelineConfig({
         NEXT_PUBLIC_PROGRAMMABLE_POSTGRES_SSL_CA_PEM:
-          rootCertificates[0],
+          TEST_CA,
       }),
     ).toThrowError(DataPipelineError);
   });

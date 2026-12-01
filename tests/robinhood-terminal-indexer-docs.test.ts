@@ -228,6 +228,7 @@ describe("Robinhood terminal and indexer documentation", () => {
       beforeFiles: [
         { source: "/openapi/custom-launch-v1.json", destination: "/openapi/custom-launch-v1.4.1.json" },
         { source: "/openapi/custom-launch-v2.json", destination: "/openapi/custom-launch-v2.0.1.json" },
+        { source: "/openapi/custom-launch-v3.6.json", destination: "/openapi/custom-launch-v3.6.1.json" },
         { source: "/openapi/base-custom-launch-v1.json", destination: "/openapi/base-custom-launch-v1.1.json" },
         { source: "/openapi/hyperevm-custom-launch-v1.json", destination: "/openapi/hyperevm-custom-launch-v1.1.json" },
         { source: "/openapi/elysium-custom-launch-v1.json", destination: "/openapi/elysium-custom-launch-v1.1.json" },

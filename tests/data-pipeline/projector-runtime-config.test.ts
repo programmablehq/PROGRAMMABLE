@@ -1,4 +1,4 @@
-import { rootCertificates } from "node:tls";
+import { TEST_CA } from "../fixtures/current-root-ca";
 
 import { describe, expect, it, vi } from "vitest";
 
@@ -21,7 +21,6 @@ import { productionMainnetRpcEnvironment } from
   "../../lib/onchain/website-rpc-providers.server";
 
 const bytes32 = (byte: string) => `0x${byte.repeat(64)}`;
-const TEST_CA = rootCertificates[0]!;
 const DRPC_URL = "https://lb.drpc.live/ethereum/abcdefgh";
 const QUICKNODE_URL = "https://example.ethereum-mainnet.quiknode.pro/abcdefgh/";
 const ENVIO_URL = "https://indexer.hyperindex.xyz/f6714ef/v1/graphql";

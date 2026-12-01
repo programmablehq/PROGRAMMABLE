@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { generateKeyPairSync, sign } from "node:crypto";
-import { rootCertificates } from "node:tls";
+import { TEST_CA } from "./fixtures/current-root-ca";
 
 import { PGlite } from "@electric-sql/pglite";
 import { encodeAbiParameters, keccak256, type Address } from "viem";
@@ -1318,7 +1318,7 @@ describe("Website projection target", () => {
   });
 
   it("requires separate verified TLS configuration and rejects URL SSL overrides", () => {
-    const ca = rootCertificates[0]!;
+    const ca = TEST_CA;
     const secure = verifiedPostgresTlsConfigurationV1(
       "postgresql://runtime:secret@db.example.com:5432/postgres",
       ca,
