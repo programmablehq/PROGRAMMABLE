@@ -2,7 +2,7 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Archive, Check, History, Pencil, Plus, Search, Undo2, X } from "lucide-react";
 import { AIRequestError, aiRequest, type AISessionHeaders } from "@/lib/custom-ai/client";
-import { validConversationId, type ConversationItem, type ConversationPage } from "@/lib/custom-ai/conversation";
+import { conversationTitle, validConversationId, type ConversationItem, type ConversationPage } from "@/lib/custom-ai/conversation";
 import { readDraftCache, writeDraftCache } from "@/lib/custom-ai/draft-cache";
 import { scopedCacheKeys } from "@/lib/custom-ai/cache-scope";
 import styles from "./workspace.module.css";
@@ -24,7 +24,8 @@ export function ChatLibrary({account,headers,initialConversationId,existingConve
   const root=useRef<HTMLDivElement|null>(null);
   const toggle=useRef<HTMLButtonElement|null>(null);
   const close=()=>{setOpen(false);setEditing(undefined);toggle.current?.focus();};
-  const [editing,setEditing]=useState<string>(),[title,setTitle]=useState("");
+  const [editing, setEditing] = useState<{id: string; savedTitle: string; conflict?: boolean}>();
+  const [title, setTitle] = useState("");
   const flushRef=useRef<Flush|null>(null);const flush=()=>flushRef.current?.()??Promise.resolve();
   const registerFlush=(save:Flush)=>{flushRef.current=save;return()=>{if(flushRef.current===save)flushRef.current=null;};};
   useEffect(()=>{
@@ -143,9 +144,19 @@ export function ChatLibrary({account,headers,initialConversationId,existingConve
     let refreshed=false;
     setLoading(true);setError("");try{
       await flush();
-      // Flushing may have renamed or advanced the metadata. Read its latest
-      // revision, then use compare-and-set rather than overwriting another tab.
+      // Flushing can advance the revision or update an automatic title.
       const current=await aiRequest<ConversationItem>(`/conversations?account=${encodeURIComponent(account)}&id=${encodeURIComponent(chat.id)}`,scopedHeaders);
+      if (patch.title !== undefined && editing?.id === chat.id && current.customTitle
+        && current.title !== editing.savedTitle && current.title !== conversationTitle(patch.title)) {
+        setPage(page => ({
+          ...page,
+          conversations: page.conversations.map(item => item.id === current.id ? current : item),
+        }));
+        setEditing(previous => previous?.id === current.id
+          ? {id: current.id, savedTitle: current.title, conflict: true}
+          : previous);
+        return;
+      }
       const result=await aiRequest<ConversationItem>("/conversations",scopedHeaders,{account,action:"update",id:chat.id,revision:current.revision,...patch});
       if(result.archived&&result.id===pendingCreate.current)pendingCreate.current=undefined;
       setEditing(undefined);
@@ -155,7 +166,9 @@ export function ChatLibrary({account,headers,initialConversationId,existingConve
       if(result.archived&&selected===chat.id){const replacement=list?.conversations.find(item=>!item.archived);setSelected(replacement?.id);await writeDraftCache(key.current,replacement?.id??null);setOpen(true);}
     }catch(cause){setError(cause instanceof Error?cause.message:"The chat could not be updated.");}finally{transition.current=false;setTransitioning(false);if(!refreshed)setLoading(false);}
   }
-  const problem=error||listError;
+  const problem = error || (editing?.conflict
+    ? `This chat was renamed to “${editing.savedTitle}”. Save again to use your edit.`
+    : listError);
   const panel=(locked:boolean)=>{lockedRef.current=locked;return <div className={styles.chatLibrary} ref={root} data-custom-ai-library="true">
     <button ref={toggle} type="button" className={styles.libraryToggle} disabled={locked} aria-expanded={open} aria-controls={open?"custom-ai-chats":undefined} onClick={()=>{setOpen(!open);setEditing(undefined);}}><History size={16} aria-hidden="true"/>{embedded?"Coin chat options":"Chats"}</button>
     <section hidden={!open} inert={!open} id="custom-ai-chats" className={styles.libraryPanel} aria-label="Your saved chats">
@@ -165,9 +178,9 @@ export function ChatLibrary({account,headers,initialConversationId,existingConve
       <label className={styles.archiveFilter}><input type="checkbox" checked={archived} onChange={e=>filter(query.current.search,e.target.checked)}/>Show archived</label>
       <div className={styles.libraryList} aria-busy={loading}>
         {page.conversations.map(chat=><article key={chat.id} data-current={selected===chat.id}>
-          {editing===chat.id?<form onSubmit={e=>{e.preventDefault();void update(chat,{title},flush);}}><label className={styles.srOnly} htmlFor="chat-title">Chat name</label><input id="chat-title" autoFocus maxLength={80} value={title} onChange={e=>setTitle(e.target.value)}/><button type="submit" disabled={!title.trim()||transitioning} aria-label="Save chat name"><Check size={16}/></button><button type="button" aria-label="Cancel rename" onClick={()=>setEditing(undefined)}><X size={16}/></button></form>:
+          {editing?.id===chat.id?<form onSubmit={e=>{e.preventDefault();void update(chat,{title},flush);}}><label className={styles.srOnly} htmlFor="chat-title">Chat name</label><input id="chat-title" autoFocus maxLength={80} value={title} onChange={e=>setTitle(e.target.value)}/><button type="submit" disabled={!title.trim()||transitioning} aria-label="Save chat name"><Check size={16}/></button><button type="button" aria-label="Cancel rename" onClick={()=>setEditing(undefined)}><X size={16}/></button></form>:
             <button type="button" className={styles.chatChoice} disabled={locked||chat.archived||transitioning} aria-current={selected===chat.id?"page":undefined} onClick={()=>void select(chat.id,flush)}><strong>{chat.title}</strong>{selected===chat.id&&<span className={styles.srOnly}>Current chat</span>}<small>{new Date(chat.updatedAt).toLocaleDateString()}</small></button>}
-          <div className={styles.chatItemActions}><button type="button" disabled={transitioning||locked} aria-label={`Rename ${chat.title}`} onClick={()=>{setEditing(chat.id);setTitle(chat.title);}}><Pencil size={14}/></button>
+          <div className={styles.chatItemActions}><button type="button" disabled={transitioning||locked} aria-label={`Rename ${chat.title}`} onClick={()=>{setEditing({id:chat.id,savedTitle:chat.title});setTitle(chat.title);}}><Pencil size={14}/></button>
             <button type="button" disabled={transitioning||locked} aria-label={`${chat.archived?"Restore":"Archive"} ${chat.title}`} onClick={()=>void update(chat,{archived:!chat.archived},flush)}>{chat.archived?<Undo2 size={15}/>:<Archive size={15}/>}</button></div>
         </article>)}
         {!loading&&!page.conversations.length&&<p>{archived?"No archived chats.":search?"No matching chats.":"Create a chat to start a new coin."}</p>}
