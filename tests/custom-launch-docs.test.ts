@@ -195,8 +195,8 @@ describe("Custom Launch API documentation", () => {
       expect(source).toContain("PROGRAMMABLE_API_KEY");
       expect(source).toMatch(/(?:without (?:signing|a wallet signature).{0,40}(?:or|and) broadcast(?:ing)?|never[^\n]{0,80}sign[^\n]{0,40}broadcast)/i);
     }
-    expect(rawGuide).toContain("programmable-launch-3.3.9.tgz");
-    expect(developerDocsMarkdown).toContain("programmable-launch-3.3.9.tgz");
+    expect(rawGuide).toContain("npm install --global ./programmable-launch-4.4.3.tgz");
+    expect(developerDocsMarkdown).toContain('npm install --global "$programmable_cli_dir/programmable-launch-4.4.3.tgz"');
     expect(rawGuide).toContain("examples/direct-native-v3-no-broadcast/README.md");
     expect(cliGuide).toContain("deterministic-hook-permission-grind-v1");
     expect(read("docs/public/developers/custom-launch-quickstart.md")).toContain(
@@ -312,10 +312,11 @@ describe("Custom Launch API documentation", () => {
       expect(source).toMatch(/Generic fee claiming and\s+buyback/);
       expect(source).toMatch(/V3/i);
     }
-    for (const source of [rawGuide, cliGuide]) {
-      expect(source).toContain("programmable-launch-3.3.9.tgz.sha256");
+    for (const source of [rawGuide, developerDocsMarkdown, websiteGuide]) {
+      expect(source).toContain("programmable-launch-4.4.3.tgz.sha256");
+      expect(source).toContain("gh attestation verify");
     }
-    expect(websiteGuide).toContain("programmable-launch-3.3.9.tgz.sha256");
+    expect(cliGuide).toContain("programmable-launch-3.3.9.tgz.sha256");
 
     expect(v3OpenApi["x-programmable-profile"]).toMatchObject({
       profileId: "programmable.direct-native-hook-graph.v1",

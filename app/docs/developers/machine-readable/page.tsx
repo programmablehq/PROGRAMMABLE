@@ -100,9 +100,8 @@ export default function MachineReadableDocsPage() {
               <code>/openapi/custom-launch-v3.json</code>
             </a>
             <span>
-              Preparatory profile 3.4 request contract plus the live 3.3
-              capabilities, fee-policy and finalized-feed surface. It does not
-              activate profile 3.4 or replace live/default profile 3.3.0.
+              Historical profile 3.3 capabilities and the profile 3.4 reference.
+              Read the active profile from Ethereum V3 capabilities before packing.
             </span>
           </li>
           <li>
@@ -191,8 +190,7 @@ export default function MachineReadableDocsPage() {
         <div className={styles.sectionIntro}>
           <h2>Read Robinhood V4 release discovery</h2>
           <p>
-            CLI <code>3.3.9</code> remains the installable live Ethereum V3
-            release. For Robinhood V4, verify the immutable <code>{robinhoodVersion}</code> release,
+            Use CLI <code>4.4.3</code> for Ethereum V3. For Robinhood V4, verify the immutable <code>{robinhoodVersion}</code> release,
             source commit, release manifest and tarball checksum from live discovery
             before installing.
           </p>
@@ -343,21 +341,19 @@ export default function MachineReadableDocsPage() {
             credential.
           </li>
           <li>
-            Public V3.3 creation, list and single-resource reads are live. V2 and
+            Ethereum V3 supports creation, listing and single-resource reads. V2 and
             V1 history and schemas remain readable, while fresh authenticated
             POSTs return non-retryable{" "}
             <code>409 CUSTOM_LAUNCH_V2_READ_ONLY</code> and{" "}
-            <code>409 CUSTOM_LAUNCH_V1_READ_ONLY</code>. Only V3.3 accepts new
-            submissions.
+            <code>409 CUSTOM_LAUNCH_V1_READ_ONLY</code>.
           </li>
           <li>
-            CLI <code>3.3.9</code> is the current installable release and
-            defaults to live profile <code>3.3.0</code>. Explicit profile{" "}
-            <code>3.4.0</code> output remains preparatory and is rejected by live
-            capabilities until backend and <code>.well-known</code> activation.
+            For a fresh pack, omit <code>profileVersion</code>. CLI <code>4.4.3</code>
+            {" "}uses <code>profile.profileVersion</code> from Ethereum V3 capabilities.
+            CLI <code>3.3.9</code> defaulted to historical profile <code>3.3.0</code>.
           </li>
           <li>
-            The default V3 profile uses{" "}
+            Historical profile 3.3.0 uses{" "}
             <code>programmable.direct-native-hook-graph-profile.v3</code>,{" "}
             <code>profileRevision: 3</code> and{" "}
             <code>profileVersion: 3.3.0</code>. It supports project-owned tokens,

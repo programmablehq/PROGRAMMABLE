@@ -101,14 +101,14 @@ Before the Robinhood wallet action, review the bound transaction value separatel
 
 ## API versions and release gates
 
-V3.3 is public and live: general custom-hook launch creation, list and single-resource reads are available at
+Ethereum V3 supports Custom Launch creation, list and single-resource reads at
 `https://api.programmable.market` for wallet keys, partner roots and bounded partner subkeys. V2 and V1 history remain
 available for existing requests, and their schemas remain published. Fresh authenticated `POST /v2/custom-launches`
 and `POST /v1/custom-launches` are permanently read only with non-retryable `409 CUSTOM_LAUNCH_V2_READ_ONLY` and
-`409 CUSTOM_LAUNCH_V1_READ_ONLY`. On Ethereum, only V3.3 accepts new submissions. Legacy Registry and GitHub submission intake is
+`409 CUSTOM_LAUNCH_V1_READ_ONLY`. For new Ethereum submissions, read the active profile from [V3 capabilities](https://api.programmable.market/v3/capabilities). Legacy Registry and GitHub submission intake is
 closed.
 
-The public Ethereum V3 CLI is `@programmable/launch` `3.3.9`. For Robinhood V4, read the live
+Use [CLI 4.4.3](#install-the-public-cli) for fresh Ethereum V3 packs. For Robinhood V4, read the live
 [discovery manifest](https://programmable.market/.well-known/programmable.json). Before authenticated preflight or submission, require both
 `customLaunchApi.versions.v4` and `chains[]` for `chainId: 4663` report `publicAuthorization: true`,
 `publicWrites: true` and `releaseReady: true`. If either entry is false, incomplete or missing, stop before
@@ -348,7 +348,7 @@ Retrying unchanged bytes or asking for a manual allowlist cannot bypass it.
 ## V3 general hook boundary
 
 The `programmable.direct-native-hook-graph.v1` document is the V3 production request, resource and wallet-handoff
-contract. The default profile uses `schemaVersion: programmable.direct-native-hook-graph-profile.v3`,
+contract. The historical 3.3.0 profile uses `schemaVersion: programmable.direct-native-hook-graph-profile.v3`,
 `profileRevision: 3` and `profileVersion: 3.3.0`; its selection binding uses
 `programmable.direct-native-hook-graph-profile-selection-binding.v3`. Exact `3.2.0` requests retain their original metadata rules; metadata-absent `3.1.0` and `3.0.0` requests remain readable and
 byte-identical retryable under their original immutable policy; revision 2 also remains a compatible profile contract
@@ -359,8 +359,7 @@ a project-owned hook, native or ERC-20 quote currency, all fourteen Uniswap v4 p
 permission must resolve to a concrete reachable callback implementation;
 an interface declaration or fallback-only route does not qualify.
 
-CLI `3.3.9` is the current installable release and defaults fresh packs to live profile `3.3.0`. Explicit profile
-`3.4.0` output remains preparatory and is rejected by live capabilities until backend and `.well-known` activation.
+CLI `3.3.9` defaulted to profile `3.3.0`. For a fresh pack, read the current profile from [Ethereum capabilities](https://api.programmable.market/v3/capabilities).
 Reference profile `3.4.0` requires 4-16 targets inclusive of the exact
 `programmable:settlement-fee-vault:v1`; applicants cannot select another platform fee target. Its release binding is
 `sha256:39ccdfdf8cd61620bf5c62bf07fb8428adbd66d2608b1cf3ad583343116d7ed9`, source SHA-256 is
@@ -450,24 +449,24 @@ an audit, universal compatibility statement or safety guarantee.
 
 ## Install the public CLI
 
-Install only the immutable GitHub Release asset:
+Use Node.js 24.14.0 or later in the 24.x series. Download the published [CLI 4.4.3 release](https://github.com/programmablehq/PROGRAMMABLE/releases/tag/programmable-launch-v4.4.3) and verify the tarball before installing it. These commands use a POSIX shell and the GitHub CLI.
 
 ```sh
-programmable_cli_dir="$(mktemp -d)"
-curl --fail --location --output "$programmable_cli_dir/programmable-launch-3.3.9.tgz" \
-  https://github.com/programmablehq/PROGRAMMABLE/releases/download/programmable-launch-v3.3.9/programmable-launch-3.3.9.tgz
-curl --fail --location --output "$programmable_cli_dir/programmable-launch-3.3.9.tgz.sha256" \
-  https://github.com/programmablehq/PROGRAMMABLE/releases/download/programmable-launch-v3.3.9/programmable-launch-3.3.9.tgz.sha256
-(cd "$programmable_cli_dir" && shasum -a 256 -c programmable-launch-3.3.9.tgz.sha256)
-npm install --global "$programmable_cli_dir/programmable-launch-3.3.9.tgz"
-programmable-launch --version
+(
+  set -eu
+  programmable_cli_dir="$(mktemp -d)"
+  cd "$programmable_cli_dir"
+  gh release download programmable-launch-v4.4.3 --repo programmablehq/PROGRAMMABLE --pattern 'programmable-launch-4.4.3.tgz*'
+  shasum -a 256 -c programmable-launch-4.4.3.tgz.sha256
+  gh attestation verify programmable-launch-4.4.3.tgz --repo programmablehq/PROGRAMMABLE --signer-workflow programmablehq/PROGRAMMABLE/.github/workflows/release-programmable-launch.yml
+  npm install --global ./programmable-launch-4.4.3.tgz
+  programmable-launch --version
+)
 ```
 
-Continue only after the checksum command reports `OK` and the version command prints `3.3.9`. The package name is
-`@programmable/launch`; the binary is `programmable-launch`. Omit `profileVersion` for live `3.3.0`; explicit `3.4.0`
-output is rejected until backend activation. Do not substitute an unverified npm registry package.
+The version command prints `4.4.3`. For a fresh Ethereum pack, omit `profileVersion` so the CLI selects `profile.profileVersion` from [live capabilities](https://api.programmable.market/v3/capabilities). Keep the original bytes and profile when retrying an existing request.
 
-The CLI has exactly four commands:
+The following commands prepare, submit and check a launch.
 
 ```sh
 programmable-launch pack --config programmable-launch.config.json --output launch.json
@@ -481,7 +480,7 @@ predictions, evidence digests, canonical hashes and exact source verification bu
 compiler artifacts and evidence files. It accepts no hand written derived hashes. `validate` recomputes those
 commitments and, with `--config`, requires byte identical reproduction of `launch.json`.
 
-Current profile `3.3.0` requires `projectMetadata`: owner-supplied token name and symbol, a useful 20 to 4,096 UTF-8 byte
+Historical profile `3.3.0` requires `projectMetadata`: owner-supplied token name and symbol, a useful 20 to 4,096 UTF-8 byte
 description with at least eight Unicode letters or numbers, non-empty local PNG/JPEG/WebP/GIF bytes, exactly one public
 HTTPS website and exactly one canonical `https://x.com/<handle>` profile. Other link kinds remain optional. The CLI
 binds the exact image digest, byte length, media type, dimensions, and source-manifest file; it never invents or uploads
