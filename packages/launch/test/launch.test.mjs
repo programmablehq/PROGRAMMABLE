@@ -394,6 +394,67 @@ test("status honors Retry-After and stops at the wallet handoff", async () => {
   assert.ok(sleeps[1] >= 58_000 && sleeps[1] <= 60_000);
 });
 
+test("a review watch respects successful polling hints and yields the controller's start step", async () => {
+  const responses = [
+    Response.json({ status: "pending_review", manualReview: { state: "pending" } }, {
+      headers: { "Programmable-Next-Action": "wait_for_review", "Retry-After": "20" },
+    }),
+    Response.json({ status: "pending_review", manualReview: { state: "approved", launchRequestedAt: null } }, {
+      headers: { "Programmable-Next-Action": "start_launch" },
+    }),
+  ];
+  const delays = [];
+  const result = await statusLaunch({
+    requestId: "836b6989-bac4-4f39-98ab-828c7231fbf1",
+    watch: true,
+    maxAttempts: 1,
+    loadApiKeyImpl: async () => "offline-test-only",
+    fetchImpl: async (_url, init) => {
+      assert.equal(init.method, "GET");
+      assert.ok(responses.length, "a controller action should return before another GET");
+      return responses.shift();
+    },
+    sleepImpl: async ms => delays.push(ms),
+  });
+  assert.deepEqual(delays, [20_000]);
+  assert.equal(result.nextAction, "start_launch");
+  assert.equal(result.stopped, true);
+  assert.equal(result.terminal, false);
+  assert.equal(result.reviewPending, false);
+  assert.equal(result.reviewActionRequired, true);
+  assert.equal(result.walletHandoffReady, false);
+  assert.equal(result.walletHandoffStage, null);
+});
+
+test("a finality watch keeps the caller's longer interval and waits for finality", async () => {
+  const responses = [
+    Response.json({ status: "pending_review", manualReview: { state: "approved" } }, {
+      headers: { "Programmable-Next-Action": "start_launch" },
+    }),
+    Response.json({ status: "submitted" }, {
+      headers: { "Programmable-Next-Action": "track_transaction", "Retry-After": "10" },
+    }),
+    Response.json({ status: "submitted" }, {
+      headers: { "Programmable-Next-Action": "track_transaction", "Retry-After": "7200" },
+    }),
+    Response.json({ status: "finalized" }),
+  ];
+  const delays = [];
+  const result = await statusLaunch({
+    requestId: "836b6989-bac4-4f39-98ab-828c7231fbf1",
+    watch: true,
+    until: "finalized",
+    pollIntervalMs: 30_000,
+    maxAttempts: 1,
+    loadApiKeyImpl: async () => "offline-test-only",
+    fetchImpl: async () => responses.shift(),
+    sleepImpl: async ms => delays.push(ms),
+  });
+  assert.deepEqual(delays, [30_000, 30_000, 7_200_000]);
+  assert.equal(result.resource.status, "finalized");
+  assert.equal(result.terminal, true);
+});
+
 test("API retry covers stalled stream bodies and valid transient gateway responses", async () => {
   const sleeps = [];
   let calls = 0;

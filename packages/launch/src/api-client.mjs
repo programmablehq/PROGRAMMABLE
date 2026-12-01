@@ -87,6 +87,14 @@ const EVM_ADDRESS = /^0x[0-9a-fA-F]{40}$/u;
 const DECIMAL_UINT = /^(?:0|[1-9][0-9]*)$/u;
 const POSITIVE_DECIMAL_UINT = /^[1-9][0-9]*$/u;
 const MAX_LOG_INDEX = 2_147_483_647;
+const MANUAL_REVIEW_ACTIONS = new Set([
+  "start_launch",
+  "reply_to_review",
+  "read_review_feedback",
+  "request_new_review",
+  "continue_replacement",
+  "replan",
+]);
 const ROBINHOOD_EXACT_SOURCE_BINDING_COVERED_EVIDENCE = Object.freeze([
   "protected-source-tree",
   "source-closure",
@@ -483,22 +491,27 @@ export async function statusLaunch(options) {
         requestId: errorRequestId(resource),
       });
     }
-    const walletHandoffReady = status === WALLET_HANDOFF_STATUS
+    const supportsReview = isEvmCustom || requestPath === CREATE_PATH_V3 || apiVersion === 4;
+    const reviewStep = supportsReview && MANUAL_REVIEW_ACTIONS.has(result.nextAction);
+    const reviewPending = supportsReview && (
+      result.nextAction === "wait_for_review" || result.nextAction === "reply_to_review"
+      || (status === "pending_review" && (resource.manualReview?.state ?? "pending") === "pending")
+    );
+    const readyStatus = status === WALLET_HANDOFF_STATUS
       || (apiVersion === 4 && new Set([
         "wallet_action_required",
         "awaiting_wallet_signature",
       ]).has(status))
       || (requestPath === CREATE_PATH_V3 && status === "awaiting_funding_authorization");
-    const reviewPending = (isEvmCustom || requestPath === CREATE_PATH_V3 || apiVersion === 4)
-      && status === "pending_review";
-    const reviewActionRequired = (isEvmCustom || requestPath === CREATE_PATH_V3 || apiVersion === 4)
-      && status === "action_required";
+    const walletHandoffReady = readyStatus && !reviewPending && !reviewStep;
+    const reviewActionRequired = supportsReview && status === "action_required";
     const stopped = TERMINAL_STATUSES.has(status)
       || reviewActionRequired
-      || (until === WALLET_HANDOFF_STATUS && walletHandoffReady)
+      || (until === WALLET_HANDOFF_STATUS && (walletHandoffReady || reviewStep))
       || (until === "finalized" && status === "finalized");
     if (!options.watch || stopped) {
       const action = resourceActionSummary(resource);
+      const retryAfter = safeRetryAfter(result.retryAfter);
       const permitRecovery = apiVersion === 3
         ? permitRecoverySummary(resource, {
             permitReissueInspectionAvailable: !PARTNER_API_KEY.test(apiKey),
@@ -515,19 +528,20 @@ export async function statusLaunch(options) {
         stopped,
         terminal: TERMINAL_STATUSES.has(status),
         reviewPending,
-        reviewActionRequired,
+        reviewActionRequired: reviewActionRequired || reviewStep,
+        ...(result.nextAction ? { nextAction: result.nextAction } : {}),
+        ...(retryAfter ? { retryAfter } : {}),
         walletHandoffReady,
-        walletHandoffStage: status === "awaiting_funding_authorization"
-          ? "funding-signature-required"
-          : walletHandoffReady
-            ? "router-transaction-required"
-            : null,
+        walletHandoffStage: walletHandoffReady
+          ? (status === "awaiting_funding_authorization" ? "funding-signature-required" : "router-transaction-required")
+          : null,
         resource,
         ...(permitRecovery === null ? {} : { permitRecovery }),
         ...action,
       };
     }
-    await (options.sleepImpl ?? sleep)(pollIntervalMs);
+    const pollDelay = Math.max(pollIntervalMs, retryAfterDelayMs(result.retryAfter) ?? 0);
+    await (options.sleepImpl ?? sleep)(pollDelay);
   }
 }
 
@@ -756,7 +770,9 @@ async function requestWithRetry(options) {
       continue;
     }
     if (!response.ok) throw apiError(response.status, body, retryAfter);
-    return { status: response.status, retryAfter, body };
+    const action = response.headers.get("programmable-next-action");
+    const nextAction = typeof action === "string" && /^[a-z][a-z0-9_]{0,63}$/u.test(action) ? action : null;
+    return { status: response.status, retryAfter, nextAction, body };
   }
   throw new ProgrammableApiError("Custom Launch API request remained ambiguous after identical retries", {
     code: "AMBIGUOUS_TRANSPORT_RESULT",
@@ -2918,13 +2934,16 @@ function safeRetryAfter(value) {
   return Number.isFinite(when) ? new Date(when).toUTCString() : null;
 }
 
+function retryAfterDelayMs(retryAfter) {
+  if (typeof retryAfter !== "string") return null;
+  if (/^[0-9]+$/u.test(retryAfter)) return Math.min(Number(retryAfter) * 1_000, Number.MAX_SAFE_INTEGER);
+  const when = Date.parse(retryAfter);
+  return Number.isFinite(when) ? Math.max(0, when - Date.now()) : null;
+}
+
 function retryDelayMs(retryAfter, attempt) {
-  if (retryAfter !== null && retryAfter !== undefined) {
-    if (/^[0-9]+$/.test(retryAfter)) return Math.min(Number(retryAfter) * 1_000, 3_600_000);
-    const when = Date.parse(retryAfter);
-    if (Number.isFinite(when)) return Math.min(Math.max(0, when - Date.now()), 3_600_000);
-  }
-  return Math.min(1_000 * 2 ** (attempt - 1), 30_000);
+  const delay = retryAfterDelayMs(retryAfter);
+  return delay === null ? Math.min(1_000 * 2 ** (attempt - 1), 30_000) : Math.min(delay, 3_600_000);
 }
 
 function explicitlyRetryable503(body) {
@@ -2989,6 +3008,12 @@ function errorRequestId(body) {
   return typeof body?.error?.requestId === "string" ? body.error.requestId : null;
 }
 
-function sleep(milliseconds) {
+async function sleep(milliseconds) {
+  // Node treats delays beyond the signed 32-bit timer range as one millisecond.
+  const maxTimerMs = 2_147_483_647;
+  while (milliseconds > maxTimerMs) {
+    await new Promise(resolve => setTimeout(resolve, maxTimerMs));
+    milliseconds -= maxTimerMs;
+  }
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
