@@ -61,6 +61,8 @@ The approved artwork and links are kept with the exact chain and launch identity
 
 Ethereum and Robinhood launch pages show **Review → Launch → Complete**. Use **Copy launch link** to return to the same request. Contract details, findings and review messages remain under **Details and review**.
 
+While `manualReview.state` is `pending`, `manualReview.reviewDueAt` gives the 24-hour review target. If that time passes, keep the original launch ID. The application stays open. After approval, use `manualReview.expiresAt` for the wallet signing deadline. [Review timing and recovery](https://github.com/programmablehq/PROGRAMMABLE/blob/production/public/developers/custom-launch-recovery-v1.md#approval-windows)
+
 Automatic preparation requires the submitting wallet to be connected and signed in on the open launch page. It does not sign or broadcast. Temporary preparation failures retry up to three times, honoring the server's `Retry-After`; authentication, approval and validation failures need the indicated action. The 24-hour window still starts at manual approval.
 
 If your Ethereum approval expires before you sign, keep the original launch link with `chainId=1`. Share the launch ID and your intended signing time in UTC with support. An eligible request can receive a new 24-hour approval for the same build. After approval, open the original link with the submitting wallet to continue.

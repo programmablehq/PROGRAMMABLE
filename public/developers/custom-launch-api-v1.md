@@ -13,7 +13,7 @@ Previously issued transactions retain their original deadlines. If `manualReview
 
 Keep deadlines embedded in your own contract calls long enough for both review and launch windows. Programmable refreshes only the outer transaction window; it never changes reviewed source or custom calldata.
 
-For pending reviews, provider errors and delayed indexing, follow the [launch status and recovery guide](/developers/custom-launch-recovery-v1.md). It explains the API next-action headers and when to poll, repair or use the wallet handoff.
+For pending reviews, provider errors and delayed indexing, follow the [launch status and recovery guide](./custom-launch-recovery-v1.md). It explains the API next-action headers and when to poll, repair or use the wallet handoff.
 
 Start with [Launch through the API](https://programmable.market/docs/developers/custom-launch-quickstart) for network selection, API keys, fees, funding, submission and recovery. This document is the detailed reference for the supported request versions. Use the selected API's schema and client together.
 
@@ -65,7 +65,7 @@ For a new metadata-free Robinhood Custom Launch Plan, set both metadata fields b
 
 This is the `metadata` member of the existing Standard JSON `settings`; retain all other compiler settings and source dependencies. The post-finality publisher can corroborate a metadata-free provider `match` only after the full source, build, constructor, creation and runtime bindings pass. Ordinary builds with metadata hashes still require the provider's exact match.
 
-The combination `bytecodeHash: "none"` and `appendCBOR: true` retains a CBOR payload without a source metadata hash. In the current Robinhood publication path, a provider `match` for that format remains `SOURCE_NOT_EXACT_MATCH`. Select the intended format before deployment. For an existing reviewed or deployed plan, preserve its original bytes and receipts and follow the [recovery guide](/developers/custom-launch-recovery-v1.md); changing compiler settings creates a different build and needs its own review and deployment evidence. Keep source publication pending until the required evidence is present.
+The combination `bytecodeHash: "none"` and `appendCBOR: true` retains a CBOR payload without a source metadata hash. In the current Robinhood publication path, a provider `match` for that format remains `SOURCE_NOT_EXACT_MATCH`. Select the intended format before deployment. For an existing reviewed or deployed plan, preserve its original bytes and receipts and follow the [recovery guide](./custom-launch-recovery-v1.md); changing compiler settings creates a different build and needs its own review and deployment evidence. Keep source publication pending until the required evidence is present.
 
 ## Start with the launch details
 
