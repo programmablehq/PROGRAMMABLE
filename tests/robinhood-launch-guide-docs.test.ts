@@ -22,7 +22,7 @@ describe("separate Robinhood launch workflow documentation", () => {
     expect(humanGuide).toContain("GET /v4/chains/4663/launch-guide");
     expect(humanGuide).toContain("GET /v4/chains/4663/launch-coverage");
     expect(humanGuide).toContain("need no API key");
-    expect(humanGuide).toContain("https://programmable.market/developers/custom-launch-api-v1.md");
+    expect(humanGuide).toContain("https://raw.githubusercontent.com/programmablehq/PROGRAMMABLE/production/public/developers/custom-launch-api-v1.md");
     const reportCommands = guide.match(/```sh\n([\s\S]*?)\n```/)?.[1] ?? "";
     expect(reportCommands.split("\n")).toEqual([
       "curl --fail --silent --show-error https://api.programmable.market/v4/chains/4663/launch-coverage",
