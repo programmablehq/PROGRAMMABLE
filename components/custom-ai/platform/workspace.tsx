@@ -22,13 +22,18 @@ type Tab=typeof tabs[number]["id"];
 type Props={account:string;headers:AISessionHeaders;onLegacy:(id?:string)=>void;onProject?:()=>void;beforeLeaveLegacy?:()=>Promise<void>;
   legacyId?:string;legacyContent?:ReactNode;incomingProjectId?:string;onProjectOpened?:()=>void;onAccessDenied?:()=>void;
   initialPrompt?:{id:string;content:string};onPromptAccepted?:(id:string)=>void;generalLaunchEnabled?:boolean};
-type Drafts={selected?:string;drafts:Record<string,string>;operation?:ProjectRun["operation"];preview?:boolean;result?:ResultIntent;savedAt?:number};
+type Drafts={selected?:string;drafts:Record<string,string>;pendingMessageId?:string;operation?:ProjectRun["operation"];preview?:boolean;result?:ResultIntent;savedAt?:number};
 type Progress=WorkProgress&{run:ProjectRunState};
 const ProjectConnections=lazy(()=>import("./connections").then(module=>({default:module.ProjectConnections})));
 const ProjectRuntime=lazy(()=>import("./runtime").then(module=>({default:module.ProjectRuntime})));
 const ProjectRepository=lazy(()=>import("./repository").then(module=>({default:module.ProjectRepository})));
 const revisionTools=new Set(["project.plan","project.patch","project.dependencies","contract.dependencies","repository.import"]);
 const newDraft="new";
+
+function storeDraft(drafts: Map<string, string>, key: string, text: string) {
+  if (containsInlineCredential(text)) drafts.delete(key);
+  else drafts.set(key, text);
+}
 const failures:Record<string,string>={"run-budget":"This work unit reached its limit. Your files and completed checks are saved. Continue from this version when your allowance is available.","provider-refused":"The AI provider declined this request. Edit your message before sending again. Your saved work is kept.","incomplete":"The AI response was interrupted or did not fit the required format. Your saved source is kept. Continue from this version.","agent-provider":"The AI connection could not finish this step. Your saved work is kept.","unverified-completion-claim":"The result could not be confirmed from the saved checks. Open the results before continuing."};
 const summaryText=(run:ProjectRun)=>run.status==="failed"?failures[run.summary??""]??run.summary??"This step could not finish. Your saved work is kept.":run.summary??"";
 
@@ -87,15 +92,19 @@ export default function ProjectWorkspace({account,headers,onLegacy,onProject,bef
       if(controller.signal.aborted)return;
       setProjects(result.projects);
       for(const [id,text] of Object.entries(cached?.drafts??{}).slice(0,101))if(typeof text==="string"&&text.length<=24000&&!containsInlineCredential(text))drafts.current.set(id,text);
-      const staged=readReloadEdit(cacheKey,cached?.savedAt);
-      const edit=staged&&(!staged.selected||result.projects.some(p=>p.projectId===staged.selected))?staged:undefined;
-      if(edit)drafts.current.set(edit.selected??newDraft,edit.text);
       const journal=readMessageIntent(pending);
       const acknowledged=journal && cached?.result?.projectId===journal.projectId && cached.result.messageId===journal.id;
       const savedIntent=acknowledged?undefined:journal;pendingMessage.current=savedIntent;setHasPending(Boolean(savedIntent));
+      const cachedPendingDraft = savedIntent && cached?.pendingMessageId === savedIntent.id
+        ? drafts.current.get(savedIntent.projectId) : undefined;
+      const staged=readReloadEdit(cacheKey,cached?.savedAt);
+      const edit=staged&&(!staged.selected||staged.selected===savedIntent?.projectId||result.projects.some(p=>p.projectId===staged.selected))?staged:undefined;
+      if(edit)drafts.current.set(edit.selected??newDraft,edit.text);
       const choice=entry.current?undefined:savedIntent?result.projects.find(p=>p.projectId===savedIntent.projectId)?.projectId:
         edit?edit.selected:cached?.selected&&result.projects.some(p=>p.projectId===cached.selected)?cached.selected:result.projects[0]?.projectId;
-      setSelected(choice);setInput(savedIntent?.prompt??entry.current?.content??drafts.current.get(choice??newDraft)??"");
+      const pendingDraft = savedIntent && edit?.selected === savedIntent.projectId && edit.pendingMessageId === savedIntent.id
+        ? edit.text : cachedPendingDraft ?? savedIntent?.prompt;
+      setSelected(choice);setInput(pendingDraft??entry.current?.content??drafts.current.get(choice??newDraft)??"");
       const savedOperation=savedIntent?.operation??edit?.operation??cached?.operation;
       if(savedOperation&&["build","plan","test","deploy"].includes(savedOperation))setOperation(savedOperation);
       const preview=edit?.preview??cached?.preview;
@@ -109,19 +118,23 @@ export default function ProjectWorkspace({account,headers,onLegacy,onProject,bef
   },[scope,cacheKey,api,onAccessDenied,workspaceLoadAttempt]);
   useEffect(()=>{
     if(!cacheKey||!ready||!cacheLoaded.current)return;
-    if(containsInlineCredential(input))drafts.current.delete(selected??newDraft);else drafts.current.set(selected??newDraft,input);
-    const snapshot:Drafts={selected,drafts:Object.fromEntries(drafts.current),operation,preview:previewAfterBuild,result:resultIntent};
+    // A first message already owns a project ID while its creation receipt is pending.
+    const draftProject=selected??pendingMessage.current?.projectId;
+    const key=draftProject??newDraft;
+    if(!selected&&draftProject)drafts.current.delete(newDraft);
+    storeDraft(drafts.current,key,input);
+    const snapshot:Drafts={selected,drafts:Object.fromEntries(drafts.current),pendingMessageId:pendingMessage.current?.id,operation,preview:previewAfterBuild,result:resultIntent};
     const version=cacheVersion.current;
     let committed=false;
     const save=()=>{if(version===cacheVersion.current)void persistWorkspace(snapshot).then(()=>{committed=true;}).catch(()=>undefined);};
     const flush=()=>{
       if(committed||version!==cacheVersion.current)return;
-      saveReloadEdit(cacheKey,{selected,text:snapshot.drafts[selected??newDraft]??"",operation,preview:previewAfterBuild,savedAt:performance.timeOrigin+performance.now()});
+      saveReloadEdit(cacheKey,{selected:draftProject,pendingMessageId:snapshot.pendingMessageId,text:snapshot.drafts[key]??"",operation,preview:previewAfterBuild,savedAt:performance.timeOrigin+performance.now()});
       save();
     };
     const timer=setTimeout(save,250);window.addEventListener("pagehide",flush);
     return()=>{clearTimeout(timer);window.removeEventListener("pagehide",flush);};
-  },[cacheKey,ready,selected,input,operation,previewAfterBuild,resultIntent,persistWorkspace]);
+  },[cacheKey,ready,selected,input,operation,previewAfterBuild,resultIntent,persistWorkspace,hasPending]);
   const loadHistory=useCallback(async(cursor?:string)=>{
     if(!scope)return;const seq=++historyGeneration.current;historyAbort.current?.abort();const controller=new AbortController();historyAbort.current=controller;
     setHistoryLoading(true);setHistoryError("");
@@ -194,9 +207,11 @@ export default function ProjectWorkspace({account,headers,onLegacy,onProject,bef
     if(cacheKey)await writeDraftCache(cacheKey+":pending",intent).catch(()=>undefined);
   },[cacheKey]);
   function focusContent(){requestAnimationFrame(()=>main.current?.focus());}
-  function rememberDraft(){if(containsInlineCredential(input))drafts.current.delete(selected??newDraft);else drafts.current.set(selected??newDraft,input);}
+  function rememberDraft(){
+    storeDraft(drafts.current,selected??pendingMessage.current?.projectId??newDraft,input);
+  }
   async function saveSelection(id?:string,result=resultIntent){
-    cacheVersion.current++;await persistWorkspace({selected:id,drafts:Object.fromEntries(drafts.current),operation,preview:previewAfterBuild,result}).catch(()=>undefined);
+    cacheVersion.current++;await persistWorkspace({selected:id,drafts:Object.fromEntries(drafts.current),pendingMessageId:pendingMessage.current?.id,operation,preview:previewAfterBuild,result}).catch(()=>undefined);
   }
   async function activate(id?:string,loaded?:ProjectRevision,submitted?:ResultIntent){
     if(!submitted)rememberDraft();
@@ -225,13 +240,16 @@ export default function ProjectWorkspace({account,headers,onLegacy,onProject,bef
         revisionId:project?.revisionId,nameNeeded:!project||(runs.length===0&&project.document.title==="New project")};
       const run=await sendWorkspaceMessage(saved,api,()=>aiRequest<AIUsage>("/usage",scopedHeaders),value=>savePending(value));
       const receipt={projectId:saved.projectId,runId:run.runId,messageId:saved.id,preview:saved.preview&&saved.operation==="build"};
-      drafts.current.delete(saved.projectId);
+      const sameComposer = !selected || selected === saved.projectId;
+      if (!sameComposer) rememberDraft();
+      const text = sameComposer ? input : drafts.current.get(saved.projectId) ?? "";
+      const unsentDraft = text.trim() === saved.prompt ? "" : text;
+      storeDraft(drafts.current,saved.projectId,unsentDraft);
       if(!selected)drafts.current.delete(newDraft);
-      setInput("");setResultIntent(receipt);
-      // Persist the acknowledgement and cleared draft before exposing the saved
-      // run or retiring its retry journal. A pagehide can race the next render.
+      // Commit the receipt and the unsent draft together before retiring the retry journal.
       if(selected!==saved.projectId)await activate(saved.projectId,undefined,receipt);
       else await saveSelection(saved.projectId,receipt);
+      setInput(unsentDraft);setResultIntent(receipt);
       await savePending(undefined);
       onProject?.();
       if(selected!==saved.projectId)setRuns([run]);else await refresh();
@@ -307,7 +325,11 @@ export default function ProjectWorkspace({account,headers,onLegacy,onProject,bef
         {historyCursor&&<button type="button" disabled={historyLoading} onClick={()=>void loadHistory(historyCursor)}>Load older coin chats</button>}
       </aside>
       <div ref={main} tabIndex={-1} className={styles.workContent}>
-        {error&&<div role="alert" className={styles.error}>{error}<div className={styles.row}>{hasPending&&<button type="button" disabled={busy||Boolean(active)} onClick={()=>void submit(pendingMessage.current)}>Retry saved message</button>}<button type="button" disabled={busy} onClick={reloadSavedState}>{scope && !ready ? "Reload saved projects" : "Reload saved state"}</button></div></div>}
+        {(error||(hasPending&&!busy&&!active&&!syncingRun))&&<div role={error?"alert":"status"} className={error?styles.error:styles.notice}>
+          {error||"Your previous message is saved."}<div className={styles.row}>
+            {hasPending&&<button type="button" disabled={!ready||busy||locked||Boolean(active||syncingRun)} onClick={()=>void submit(pendingMessage.current)}>Retry saved message</button>}
+            {error&&<button type="button" disabled={busy} onClick={reloadSavedState}>{scope && !ready ? "Reload saved projects" : "Reload saved state"}</button>}
+          </div></div>}
         {legacyOpen?<div className={styles.legacyWorkspace}>{legacyContent}</div>:<>
           {(ready || !error) && <div className={styles.statusBar}><p className={styles.notice} role="status"><span className={styles.workDot} data-active={Boolean(active)} aria-hidden="true"/>{currentStatus || (ready ? "Ready when you are" : "Loading saved projects…")}</p>{active&&<WorkTimer startedAt={active.createdAt}/>}</div>}
           {project&&<div className={styles.mobileSwitcher} aria-label="Project view"><button type="button" aria-pressed={mobilePane==="chat"} onClick={()=>setMobilePane("chat")}>Chat</button><button type="button" aria-pressed={mobilePane==="result"} onClick={()=>setMobilePane("result")}>Result</button></div>}

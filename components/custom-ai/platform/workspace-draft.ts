@@ -3,6 +3,7 @@ import type {ProjectRun} from "./types";
 
 type ReloadEdit = {
   selected?: string;
+  pendingMessageId?: string;
   text: string;
   operation: ProjectRun["operation"];
   preview: boolean;

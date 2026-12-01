@@ -117,21 +117,51 @@ for(const summary of ["provider-refused","incomplete"])test(`keeps editing avail
  expect(starts).toBe(1);
 });
 
-test("recovers a lost first-project response with the same project after reload",async({page,request})=>{
- await request.post(origin+"/fixture/pause",{data:{paused:true}});
- const ids:string[]=[];let lose=true;
- await page.route("**/api/custom-ai/platform/projects",async route=>{
-  if(route.request().method()!=="POST")return route.continue();ids.push(route.request().postDataJSON().projectId);
-  if(lose){lose=false;await route.fetch();return route.abort("failed");}return route.continue();
- });
- await page.goto(origin);await page.getByRole("textbox",{name:"Describe your idea",exact:true}).fill("Keep this first project exactly once");await page.getByRole("button",{name:"Send",exact:true}).click();
- await expect(page.getByRole("button",{name:"Retry saved message",exact:true})).toBeVisible();await page.reload();
- await expect(page.getByRole("textbox",{name:"Message your project",exact:true})).toHaveValue("Keep this first project exactly once");
- await page.getByRole("button",{name:"Send",exact:true}).click();await expect(page.getByRole("button",{name:"Stop",exact:true})).toBeVisible();
- expect(ids).toHaveLength(2);expect(new Set(ids).size).toBe(1);
- const listed=await request.get(origin+"/api/custom-ai/platform/projects",{headers:{Authorization:"Bearer fixture-alice"}});expect((await listed.json()).projects).toHaveLength(1);
- await page.getByRole("button",{name:"Stop",exact:true}).click();await expect(page.getByRole("button",{name:"Stop",exact:true})).toBeHidden();
-});
+for (const followup of [undefined, "Also add a version label later."]) {
+  const name = followup ? "keeps the next draft through a first-project retry and reload"
+    : "recovers a lost first-project response with the same project after reload";
+  test(name, async ({ page, request }) => {
+    await request.post(origin + "/fixture/pause", { data: { paused: true } });
+    const original = "Keep this first project exactly once";
+    const ids: string[] = [], submitted: string[] = [];
+    page.on("request", req => {
+      if (req.method() === "POST" && req.url().endsWith("/platform/runs")) submitted.push(req.postDataJSON().prompt);
+    });
+    await page.route("**/api/custom-ai/platform/projects", async route => {
+      if (route.request().method() !== "POST") return route.continue();
+      ids.push(route.request().postDataJSON().projectId);
+      if (ids.length === 1) {
+        await route.fetch();
+        return route.abort("failed");
+      }
+      return route.continue();
+    });
+    const first = page.getByRole("textbox", { name: "Describe your idea", exact: true });
+    const composer = page.getByRole("textbox", { name: "Message your project", exact: true });
+    const retry = page.getByRole("button", { name: "Retry saved message", exact: true });
+    const send = page.getByRole("button", { name: "Send", exact: true });
+    const stop = page.getByRole("button", { name: "Stop", exact: true });
+    await page.goto(origin);
+    await first.fill(original);
+    await send.click();
+    await expect(retry).toBeVisible();
+    if (followup) await first.fill(followup);
+    await page.reload();
+    await expect(composer).toHaveValue(followup ?? original);
+    await (followup ? retry : send).click();
+    await expect(stop).toBeVisible();
+    await expect(composer).toHaveValue(followup ?? "");
+    await page.reload();
+    await expect(composer).toHaveValue(followup ?? "");
+    expect(submitted).toEqual([original]);
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids).size).toBe(1);
+    const listed = await request.get(origin + "/api/custom-ai/platform/projects", { headers: { Authorization: "Bearer fixture-alice" } });
+    expect((await listed.json()).projects).toHaveLength(1);
+    await stop.click();
+    await expect(stop).toBeHidden();
+  });
+}
 
 test("shows real work phases and keeps input credentials out of a new project",async({page,request})=>{
  await page.goto(origin);let created=0;page.on("request",r=>{if(r.method()==="POST"&&r.url().endsWith("/platform/projects"))created++;});
