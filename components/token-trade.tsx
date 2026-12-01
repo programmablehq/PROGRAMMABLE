@@ -383,6 +383,8 @@ export function TokenTrade({
   const [message, setMessage] = useState("");
   const [review, setReview] = useState<PreparedTokenTrade | null>(null);
   const [maxPending, setMaxPending] = useState(false);
+  const operationInProgress = useRef(false);
+  const controlsLocked = pending || maxPending;
   const [balanceState, setBalanceState] =
     useState<WalletTradeBalanceState | null>(null);
   const amountInputId = useId();
@@ -464,6 +466,7 @@ export function TokenTrade({
   }, [activeInputAsset, owner, readBalances]);
 
   async function applyMaximumBalance() {
+    if (operationInProgress.current) return;
     setError("");
     setAmountInvalid(false);
     setSlippageInvalid(false);
@@ -473,6 +476,7 @@ export function TokenTrade({
       return;
     }
 
+    operationInProgress.current = true;
     setMaxPending(true);
     try {
       const balances = await readBalances(activeInputAsset);
@@ -507,12 +511,14 @@ export function TokenTrade({
           : "Your wallet balance could not be read",
       );
     } finally {
+      operationInProgress.current = false;
       setMaxPending(false);
     }
   }
 
   async function prepare(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (operationInProgress.current || review) return;
     setError("");
     setAmountInvalid(false);
     setSlippageInvalid(false);
@@ -547,6 +553,7 @@ export function TokenTrade({
       return;
     }
 
+    operationInProgress.current = true;
     setPending(true);
     try {
       if (chainId !== 1 && chainId !== 11_155_111) {
@@ -601,12 +608,20 @@ export function TokenTrade({
           : "The trade could not be prepared",
       );
     } finally {
+      operationInProgress.current = false;
       setPending(false);
     }
   }
 
   async function confirmReview() {
-    if (!review) return;
+    if (!review || operationInProgress.current) return;
+    if (owner?.toLowerCase() !== review.owner.toLowerCase() || chainId !== review.chainId
+      || token.toLowerCase() !== review.token.toLowerCase()) {
+      setReview(null);
+      setError("Your wallet or market changed. Prepare the trade again.");
+      return;
+    }
+    operationInProgress.current = true;
     setPending(true);
     setError("");
     try {
@@ -624,6 +639,7 @@ export function TokenTrade({
           : "The transaction could not be submitted",
       );
     } finally {
+      operationInProgress.current = false;
       setPending(false);
     }
   }
@@ -654,7 +670,7 @@ export function TokenTrade({
       className={styles.tradeForm}
       onSubmit={prepare}
       aria-label={`Trade ${symbol}`}
-      aria-busy={pending}
+      aria-busy={controlsLocked}
     >
       <div className={styles.sideControl} role="group" aria-label="Trade side">
         <span
@@ -670,6 +686,7 @@ export function TokenTrade({
             }`}
             key={option}
             type="button"
+            disabled={controlsLocked}
             aria-pressed={side === option}
             onClick={() => {
               setSide(option);
@@ -698,7 +715,7 @@ export function TokenTrade({
             <button
               className={styles.maxButton}
               type="button"
-              disabled={maxPending || !owner}
+              disabled={controlsLocked || !owner}
               aria-label={`Use maximum ${
                 side === "buy" ? "ETH" : symbol
               } balance`}
@@ -711,6 +728,7 @@ export function TokenTrade({
         <div className={styles.amountInputRow}>
           <input
             ref={amountInputRef}
+            disabled={controlsLocked}
             className={styles.amountInput}
             id={amountInputId}
             inputMode="decimal"
@@ -756,6 +774,7 @@ export function TokenTrade({
             >
               <input
                 ref={slippageInputRef}
+                disabled={controlsLocked}
                 id={slippageInputId}
                 aria-invalid={slippageInvalid || undefined}
                 aria-describedby={slippageInvalid ? amountErrorId : undefined}
@@ -797,7 +816,7 @@ export function TokenTrade({
         <button
           className={styles.primaryAction}
           type={owner ? "submit" : "button"}
-          disabled={pending}
+          disabled={controlsLocked}
           onClick={owner ? undefined : onConnect}
         >
           {pending

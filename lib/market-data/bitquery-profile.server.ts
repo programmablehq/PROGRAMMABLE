@@ -1,5 +1,7 @@
 import "server-only";
 
+import { BoundedBodyErrorV1, discardBodyV1, readBoundedUtf8BodyV1 } from "../server/custom-launch/bounded-utf8-body-v1";
+
 import { formatUnits, getAddress, type Address, type Hex } from "viem";
 
 import appDeployments from "@/contracts/config/app-deployments.v1.json";
@@ -291,15 +293,24 @@ async function executeBitquery(
       body: JSON.stringify({ query, variables }),
       signal: controller.signal,
     });
-    if (!response.ok) throw new BitqueryProfileError("transport");
+    if (!response.ok) {
+      discardBodyV1(response);
+      throw new BitqueryProfileError("transport");
+    }
     if (!response.headers.get("content-type")?.toLowerCase().includes("application/json")) {
+      discardBodyV1(response);
       throw new BitqueryProfileError("response");
     }
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    if (bytes.byteLength > MAXIMUM_RESPONSE_BYTES) {
-      throw new BitqueryProfileError("response");
+    let payload: unknown;
+    try {
+      payload = JSON.parse(await readBoundedUtf8BodyV1(response, MAXIMUM_RESPONSE_BYTES, {
+        signal: controller.signal, timeoutMs: REQUEST_TIMEOUT_MS,
+      }));
+    } catch (error) {
+      if (error instanceof BoundedBodyErrorV1 && (error.code === "too-large" || error.code === "invalid-utf8")) throw new BitqueryProfileError("response");
+      throw error;
     }
-    const envelope = record(JSON.parse(new TextDecoder().decode(bytes)));
+    const envelope = record(payload);
     if (!envelope || array(envelope.errors).length > 0) {
       throw new BitqueryProfileError("response");
     }
