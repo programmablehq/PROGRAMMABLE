@@ -28,16 +28,19 @@ For historical Ethereum Classic launches, read the public [Classic identity snap
 
 ## Start with discovery
 
-The website feeds are the shortest path to discovering currently listed coins:
+The website feeds list the coins shown in Explore.
 
 ```text
 https://programmable.market/api/explore/ethereum?view=indexed&page=1&pageSize=50&sort=newest
 https://programmable.market/api/explore/robinhood?page=1&pageSize=50&sort=newest
 https://programmable.market/api/explore/base?page=1&pageSize=50&sort=newest
 https://programmable.market/api/explore/hyperevm?page=1&pageSize=50&sort=newest
+https://programmable.market/api/explore/elysium?page=1&pageSize=50&sort=newest
 ```
 
 Use `view=indexed` to page through the Ethereum catalog. The default `view=live` can include entries marked `confirming` while their receipts are being indexed. The `X-Programmable-Explore-View` response header identifies the selected view.
+
+You can also look up finalized Custom Launches directly through the public API while Explore is unavailable. Match the token address in `launches` on the selected chain. Pass each page's `nextCursor` as `cursor` until you find the token or reach `null`. [Ethereum finalized launches](https://api.programmable.market/v3/finalized-custom-launches?limit=25) · [Elysium finalized launches](https://api.programmable.market/v4/chains/99901/finalized-custom-launches?limit=25)
 
 Read every page through `page.totalPages`. Deduplicate by chain ID and token address. Keep each page's `sourceEvidence` with its rows and preserve the Ethereum entries' `provenance`. For a complete onchain history, backfill the original sources in the selected guide, including historical releases and launches excluded from the website's display.
 

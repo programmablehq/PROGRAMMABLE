@@ -9,8 +9,20 @@ vi.mock("../lib/server/custom-launch/finalized-custom-launch-metadata-feed-v1", 
 vi.mock("../lib/server/codex-market", () => ({ readCodexMarkets: vi.fn().mockResolvedValue(new Map()) }));
 vi.mock("../lib/server/hyperevm-market", () => ({ enrichHyperEvmMarkets: vi.fn().mockResolvedValue(new Map()) }));
 import { createEvmCustomExploreReaders } from "../lib/server/evm-custom-explore";
+import { readCodexMarkets } from "../lib/server/codex-market";
 
 beforeEach(() => vi.clearAllMocks());
+
+it("prices an exact token search on Base while retaining the other pools in its cache universe", async () => {
+  const example = fixture.launches[0];
+  const first = { ...example, token: `0x${"11".repeat(20)}` }, second = { ...example, token: `0x${"22".repeat(20)}` };
+  readFeed.mockResolvedValue({ ...fixture, status: "current", launches: [first, second], retainedRowCount: 0 });
+  const result = await createEvmCustomExploreReaders(8453).readLaunches(1, first.token, { sort: "lowest" }, 10);
+  expect(result.items.map(row => row.tokenAddress)).toEqual([first.token]);
+  expect(vi.mocked(readCodexMarkets).mock.calls.map(([rows, chain, options]) => [
+    rows.map(row => row.tokenAddress), chain, options?.universe?.map(row => row.tokenAddress),
+  ])).toEqual([[[first.token], 8453, [first.token, second.token]]]);
+});
 
 describe.each([8453, 999] as const)("chain %s finalized catalog completeness", chainId => {
   it.each(["current", "last-known-good"] as const)("keeps partial %s feeds partial with source diagnostics", async status => {
