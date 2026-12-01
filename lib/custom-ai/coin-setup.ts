@@ -22,8 +22,12 @@ export function parseCoinSetupPatch(value: unknown): CoinSetupPatch {
   const input = value as Record<string, unknown>;
   const patch: CoinSetupPatch = {};
   if (input.chainId != null) {
-    if (typeof input.chainId!=="number"||!builderChains.some(chain=>chain.id===input.chainId)) throw new Error("Choose Ethereum, Robinhood, Base or HyperEVM");
-    patch.chainId = builderChain(input.chainId).id;
+    const chain = builderChains.find(entry => entry.id === input.chainId);
+    if (!chain) {
+      const networks = builderChains.map(entry => entry.name).join(", ");
+      throw new Error(`Choose a supported network (${networks}).`);
+    }
+    patch.chainId = chain.id;
   }
   for (const field of ["name", "symbol", "pairToken", "initialBuy"] as const) {
     const raw = input[field];
