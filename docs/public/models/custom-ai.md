@@ -40,7 +40,7 @@ Reloading a running reply reconnects to the saved request. It does not start ano
 
 **Requested rules** keeps the complete design, including exclusions and open choices. Unsupported parts remain visible. A partial implementation does not replace the full request. New and changed rules retain a reference to your message; a later question keeps the same design. When a change cannot be completed, the earlier contract remains available. **Keep previous rules** restores that contract's design. Saved requirements and source checks are different states, and neither proves public activation of an external capability.
 
-The chat can look up public sources, indexed markets and basic onchain contract information on Ethereum, Robinhood, Base and HyperEVM. Contract lookup stays on the selected network, compares two configured providers at the same recent block and briefly shares duplicate reads. It includes source links; research does not establish that a contract is safe.
+The chat can look up public sources, indexed markets and basic contract information. Select the network that contains the contract before asking about its address. The chat compares two providers at the same recent block and links to its sources. Contract safety requires a separate review.
 
 ## Fee allocations and integrations
 
@@ -62,7 +62,9 @@ For a public JSON source with documented fields and a timestamp, the chat can pr
 
 ## General contract projects
 
-You can develop contract source for Ethereum, Robinhood, Base and HyperEVM in the same chat. The project keeps its source files, compiler settings, requirements and declared behavior checks together. An edit retains existing files unless the response explicitly replaces their contents. The builder can use the supplied OpenZeppelin and Uniswap v4 libraries without downloading packages during your request.
+You can develop contract source for Ethereum, Robinhood, Base, HyperEVM and Elysium in the same chat. The project keeps its source files, compiler settings, requirements and declared behavior checks together. An edit retains existing files unless the response explicitly replaces their contents. The builder can use the supplied OpenZeppelin and Uniswap v4 libraries without downloading packages during your request.
+
+In **Coin details**, select **Elysium** for chain ID `99901`. Its native currency is HYPE. For the requirements to submit your saved project for review, see the [Elysium Custom Launch guide](../developers/elysium-custom-launch.md).
 
 Declared event checks compare the logs emitted by the actual local contract calls, including the emitting contract, values, order and count. A public counter or an event in the contract's ABI does not prove that the expected event was emitted. These checks are local examples, not evidence of a live launch.
 
@@ -72,7 +74,7 @@ General projects also follow the selected network's mandatory Custom Launch poli
 
 A completed contract-check plan stays with its saved chat, design and network. Continuing after an interrupted source build reuses that plan; changing its rules or network requires a matching plan. The earlier source remains saved when an update fails. An independent source review can require changes before launch preparation is available.
 
-A temporary RPC outage on Base or HyperEVM does not prevent source generation when the exact network configuration is still available. The builder preserves the pinned contracts, fees and protections. Launch preparation checks current availability separately and remains unavailable while that network is blocked. Completed build messages use the actual compiler, source-review and declared-check results.
+During a temporary RPC outage on Base, HyperEVM or Elysium, the builder can still generate source if it can read the pinned network configuration. The saved source retains the network’s contracts, fees and protections. Launch preparation checks current availability before continuing. Completed build messages use the actual compiler, source-review and declared-check results.
 
 Open **Usage** from the chat menu for remaining credits and reset times. Reconnecting reads the saved request and does not start another paid generation. A new build is a separate request.
 
