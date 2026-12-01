@@ -29,6 +29,8 @@ programmable-launch submit launch.json --config programmable-launch.config.json
 
 Save the returned launch ID. For Ethereum, run `programmable-launch status <launch-id>`. For Base, HyperEVM or Elysium, add `--chain-id 8453`, `--chain-id 999` or `--chain-id 99901` respectively.
 
+During Ethereum review, a single status read shows `resource.manualReview`. In CLI 4.4.3, a watch can keep waiting when the controller needs to start an approved launch. Start it when ready, then watch for the wallet handoff. [Check an Ethereum review from the CLI](https://github.com/programmablehq/PROGRAMMABLE/blob/production/public/developers/custom-launch-recovery-v1.md#checking-an-ethereum-review-from-the-cli)
+
 For a new Robinhood launch, use the Plan API below. To look up an existing request created with the older Robinhood CLI, run `programmable-launch status <launch-id> --api-version 4 --chain-id 4663`.
 
 ## Robinhood Custom Launch Plans

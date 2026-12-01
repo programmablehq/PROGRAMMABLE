@@ -43,3 +43,9 @@ When you read an existing graph launch, `manualReview.state` gives the review de
 The review target is 24 hours after submission. An overdue review remains open until a reviewer decides. Approval gives the team 24 hours to start and complete wallet signing. `Programmable-Next-Action: start_launch` means the controller should open its wallet handoff and select **Start launch**, or its agent should call `POST /v1/custom-launch-reviews/start` with `chainId` and `launchId` using the submitting wallet API key. Poll the same resource for the prepared wallet action.
 
 On the current contracts, `launchDeadline` equals `manualReview.expiresAt`, 24 hours after approval. Start does not extend the approval. Previously issued transactions retain their original deadlines. If `manualReview.requiresRepack` is true or the API returns `REVIEW_REPLAN_REQUIRED`, repack against the current live contracts and submit for a new review. Repeating start does not extend it. An expired transaction still needs the documented recovery path. Do not change calldata, resubmit or send a second transaction while an earlier send is unresolved.
+
+### Checking an Ethereum review from the CLI
+
+With CLI 4.4.3, run `programmable-launch status "$LAUNCH_ID"` once to see `resource.manualReview`. A running watch can stay silent after approval while the controller needs to start the launch. An agent following the review should read `GET /v3/custom-launches/{launchId}` with the submitting wallet's API key, follow `Programmable-Next-Action` and wait for `Retry-After` before polling again.
+
+After the controller starts the approved launch, use `programmable-launch status "$LAUNCH_ID" --watch --until authorized` for the wallet handoff. If it requests a funding signature, complete that step in the wallet and run the same command again. Use `--watch --until finalized` after the wallet broadcasts the launch transaction.
