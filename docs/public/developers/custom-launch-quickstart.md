@@ -69,6 +69,12 @@ If your launch link cannot find the request, open [Your launches](https://progra
 
 If the website is unavailable, check a CLI submission with the [status command for your network](#submit-with-the-launch-cli). For a Robinhood Custom Launch Plan, send a `GET` to its original `resumeUrl` on `api.programmable.market` with your `custom-launch:read` API key and the header `Programmable-Launch-Response-Version: 1.2`.
 
+### Check chain readiness
+
+Base, HyperEVM and Elysium offer a public readiness check without an API key. New public launches require both `ready: true` and `publicLaunchAuthorized: true`. Check those fields even when `mode` is `active`. [Base readiness](https://api.programmable.market/v4/chains/8453/readiness) · [HyperEVM readiness](https://api.programmable.market/v4/chains/999/readiness) · [Elysium readiness](https://api.programmable.market/v4/chains/99901/readiness)
+
+If readiness returns HTTP 503, pause new submissions and recheck with backoff. For an existing submission, keep following its original launch ID through the status command above. If submission timed out before returning an ID, keep the original packed bytes and idempotency key for the retry. If you already signed, save the transaction hash and check the original transaction before signing again.
+
 ### Review and signing
 
 While `manualReview.state` is `pending`, `manualReview.reviewDueAt` gives the 24-hour review target. If that time passes, keep the original launch ID. The application stays open. After approval, use `manualReview.expiresAt` for the wallet signing deadline. [Review timing and recovery](https://github.com/programmablehq/PROGRAMMABLE/blob/production/public/developers/custom-launch-recovery-v1.md#approval-windows)
