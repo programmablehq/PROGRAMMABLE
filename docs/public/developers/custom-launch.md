@@ -143,6 +143,8 @@ V3 `prepared` means the artifact exists but there is no wallet transaction to si
 
 ## Errors and support
 
+Use `/readyz` to monitor the whole service. During a partial outage it can return HTTP `503` while individual networks are ready. Check the selected network before starting a new launch. [Ethereum readiness](https://api.programmable.market/v3/readiness) · [Chain readiness checks](custom-launch-quickstart.md#check-chain-readiness)
+
 | Response | Next step |
 | --- | --- |
 | `401 UNAUTHENTICATED` | Check that the intended key is present, active and unexpired. |
