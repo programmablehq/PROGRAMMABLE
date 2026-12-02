@@ -4,7 +4,9 @@ Describe your coin or hook in the [Custom AI chat](https://programmable.market/l
 
 Connect and sign in with your wallet before building or saving a hook. You can write your idea first and select **Connect wallet**; the current idea is kept for your signed-in chat. Coin details, images and launch controls become available after sign-in. The active wallet is shown in the chat toolbar. Connecting does not submit a launch transaction.
 
-Browser agents can use the same labelled controls and saved chats. The [browser workflow guide](https://programmable.market/developers/custom-ai-browser.md) describes input, progress and recovery. Read [live capabilities](https://programmable.market/api/custom-ai/capabilities) for the current network and launch-preparation scope.
+Browser agents can use the same labelled controls and saved chats. The guide covers input, progress and how to reconnect to a saved reply after an interruption. [Browser workflow guide on GitHub](https://github.com/programmablehq/PROGRAMMABLE/blob/production/public/developers/custom-ai-browser.md)
+
+For the current network and launch-preparation scope, read the [live capabilities](https://programmable.market/api/custom-ai/capabilities).
 
 When live capabilities report `projectPlatform.state: "enabled"`, you can start a project with **Custom hook**, **Web app** or **Contract + app**. For a contract starter, check the network in your message before you send it. Choose **Discuss** to plan the project first. Your first message creates and names the project. **Your work** lists projects and existing coin conversations together. Open a project to check its verification and publication status. The [project workspace guide](https://github.com/programmablehq/PROGRAMMABLE/blob/production/public/developers/project-platform.md#describe-the-result) covers editable files, private connections and application previews.
 
