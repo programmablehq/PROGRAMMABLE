@@ -375,7 +375,7 @@ export default function ProjectWorkspace({account,headers,onLegacy,onProject,bef
           <div className={styles.layout} data-empty={!selected}>
             <section className={styles.chat} data-active={mobilePane==="chat"} aria-label="Project chat">
               <div className={styles.transcript} ref={transcript} onScroll={event=>{const element=event.currentTarget;follow.current=element.scrollHeight-element.scrollTop-element.clientHeight<100;}}>
-                {!runs.length?<ProjectStart disabled={busy || !ready || locked || hasPending} draft={input} onChoose={prompt=>{setInput(prompt);setOperation("build");composer.current?.focus();}}/>:
+                {!runs.length?<ProjectStart disabled={busy || !ready || locked || hasPending} draft={input} onDraftChange={setInput} onChoose={prompt=>{setInput(prompt);setOperation("build");composer.current?.focus();}}/>:
                 runs.slice().reverse().map(run=><article className={styles.message} key={run.runId}><div className={styles.user}>{run.prompt}</div><div className={styles.reply}>{run.summary?<MessageContent content={summaryText(run)} assistant/>:<div className={styles.working}><span className={styles.workDot} data-active={isActiveRun(run.status)} aria-hidden="true"/><p>{workExplanation(progress[run.runId])??workStatus(run,progress[run.runId])}</p></div>}</div>
                   {completedWork(progress[run.runId]).length>0&&<ul className={styles.completedWork}>{completedWork(progress[run.runId]).map(text=><li key={text}><CheckCheck size={14} aria-hidden="true"/>{text}</li>)}</ul>}
                   <div className={styles.runMeta}>
