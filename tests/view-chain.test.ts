@@ -132,7 +132,9 @@ describe("view chain", () => {
     expect(routeBoundary).toContain("resolvedViewChainId === 4663");
     expect(read("app/profile/layout.tsx"))
       .not.toContain("ResolvedViewChainLayout");
-    expect(existsSync("app/launch/layout.tsx")).toBe(false);
+    const launchLayout = read("app/launch/layout.tsx");
+    expect(launchLayout).not.toContain("ResolvedViewChainLayout");
+    expect(launchLayout).not.toContain("cookies()");
     expect(read("app/launch/page.tsx"))
       .toContain("requestCookies.get(VIEW_CHAIN_COOKIE_NAME)?.value");
     expect(existsSync("app/token/layout.tsx")).toBe(false);
