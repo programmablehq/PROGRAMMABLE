@@ -8,7 +8,9 @@ If access changes while a page is open, save your current work and reload the pa
 
 ## Describe the result
 
-Start in **Describe your idea**, or choose **Custom hook**, **Web app** or **Contract + app**. Contract starters use the network selected beside them, including Elysium. A starter fills the composer without starting work. Your first message creates and names a project. In an existing project, use **Message your project** to describe a change and include the rules that must stay in place. You can use ordinary German or English. Enter sends; Shift + Enter adds a line. The saved requirement list and **Technical plan** show what the chat understood. Answer an open question before treating that requirement as settled.
+Start in **Describe your idea**, or choose **Custom hook**, **Web app** or **Contract + app** to fill the composer. Choose the network for your contract starter, such as Elysium, and check its name in the message before sending. If you have already added your own requirements, edit the network name in your message. Set **Work mode** to **Discuss** to plan the project before building it.
+
+Your first message creates and names a project. In an existing project, use **Message your project** to describe a change and include the rules that must stay in place. You can use ordinary German or English. Enter sends; Shift + Enter adds a line. The saved requirement list and **Technical plan** show what the chat understood. Answer an open question before treating that requirement as settled.
 
 Choose a work mode before sending:
 

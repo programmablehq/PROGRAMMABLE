@@ -145,8 +145,9 @@ test("uses the selected network for a hook starter and resets a new project to b
  await expect(input).toHaveValue("Build a custom hook on Elysium. ");
  await page.getByRole("combobox",{name:"Network for contract starters",exact:true}).selectOption("8453");
  const hook=page.getByRole("button",{name:/^Custom hook/});
- await hook.click();await expect(input).toHaveValue("Build a custom hook on Base. ");
+ await expect(input).toHaveValue("Build a custom hook on Base. ");
  await input.fill("Build a custom hook on Base. Keep the original fee policy.");
+ await expect(page.getByRole("combobox",{name:"Network for contract starters",exact:true})).toBeDisabled();
  await expect(hook).toBeDisabled();await expect(page.getByRole("button",{name:/^Web app/})).toBeDisabled();
  await input.fill("");await expect(hook).toBeEnabled();
  await page.getByRole("combobox",{name:"Work mode",exact:true}).selectOption("plan");
@@ -154,6 +155,31 @@ test("uses the selected network for a hook starter and resets a new project to b
  await expect(page.getByRole("textbox",{name:"Message your project",exact:true})).toBeEnabled();
  await expect(page.getByRole("combobox",{name:"Work mode",exact:true})).toHaveValue("build");
  await expect(page.getByRole("textbox",{name:"Message your project",exact:true})).toHaveValue("");
+});
+
+test("restores the starter network and submits the selected network and work mode", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(origin);
+  const network = page.getByRole("combobox", { name: "Network for contract starters" });
+  const mode = page.getByRole("combobox", { name: "Work mode" });
+  const composer = page.getByRole("textbox", { name: "Describe your idea" });
+  const runs: { prompt: string; operation: string }[] = [];
+  page.on("request", req => {
+    if (req.method() === "POST" && new URL(req.url()).pathname === "/api/custom-ai/platform/runs") runs.push(req.postDataJSON());
+  });
+  await network.selectOption("99901");
+  await page.getByRole("button", { name: /^Contract \+ app/ }).click();
+  await mode.selectOption("plan");
+  await page.reload();
+  await expect(composer).toHaveValue("Build a connected project on Elysium with a custom contract and a web app. ");
+  await expect(network).toHaveValue("99901");
+  await network.selectOption("999");
+  const prompt = "Build a connected project on HyperEVM with a custom contract and a web app.";
+  await expect(composer).toHaveValue(prompt + " ");
+  await expect(mode).toHaveValue("plan");
+  expect(runs).toHaveLength(0);
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect.poll(() => runs.map(({ prompt, operation }) => ({ prompt, operation }))).toEqual([{ prompt, operation: "plan" }]);
 });
 
 for(const summary of ["provider-refused","incomplete"])test(`keeps editing available and distinguishes ${summary} from an unchanged continuation`,async({page,request})=>{
