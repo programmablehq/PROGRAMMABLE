@@ -1,5 +1,5 @@
 import { createPublicClient, http, keccak256, parseAbi } from "viem";
-import { ROBINHOOD_MAINNET_RPC_URL } from "@/lib/chains";
+import { ROBINHOOD_MAINNET_RPC_URL, ROBINHOOD_PINAX_RPC_URL } from "@/lib/chains";
 import type { LaunchProjectionV1 } from "@/lib/custom-launch/launch-plan-v1";
 import { LAUNCH_PROJECTION_FEED_V1, parseLaunchProjectionV1, projectionAddress, projectionHash, projectionObject, projectionToRobinhoodLaunch } from "@/lib/custom-launch/launch-projection-v1";
 import { canonicalBrowserJsonV2 } from "@/lib/custom-launch/browser-authority-v2";
@@ -56,7 +56,7 @@ export async function syncLaunchProjectionIndex(source: LaunchProjectionSourceV1
 /** Backend finality includes the independently verified L1 witness. The Website additionally reads
  * receipt, canonical L2 block and every component runtime from two independent RPCs before storing it. */
 export function launchProjectionSourceV1(signal: AbortSignal = AbortSignal.timeout(30000)): LaunchProjectionSourceV1 {
-  const rpcUrls = [process.env.ROBINHOOD_RPC_URL?.trim() || "https://rpc-robinhood.blockmachine.io",
+  const rpcUrls = [process.env.ROBINHOOD_RPC_URL?.trim() || ROBINHOOD_PINAX_RPC_URL,
     process.env.ROBINHOOD_RPC_SECONDARY_URL?.trim() || ROBINHOOD_MAINNET_RPC_URL];
   const urls = rpcUrls.map(value => new URL(value));
   if (urls.some(url => url.protocol !== "https:" || url.username || url.password) || urls[0].hostname === urls[1].hostname) {

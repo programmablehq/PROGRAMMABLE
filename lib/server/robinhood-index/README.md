@@ -14,8 +14,7 @@ to commit `c22118326650b2d0883ce1ef37076e6df0665629`:
 
 - Source: `examples/verify-launch-stamp-viem.ts`
 - Original SHA-256: `5fbd236defbbcd21fee956f57c63c1d626ee3b976140cdfce94f771b6fd919ca`
-- Local adaptations: lint directive and an optional shared RPC fetch function,
-  with an eight-second timeout and no transport retry. Stamp validation is unchanged.
+- Website adaptations include a shared RPC transport and a document reader. During a hosting outage the reader resolves the published Router files at a pinned commit of the Developers repository.
 - Original license: `VERIFIER-LICENSE`
 
 The updater publishes only complete verified ranges. Dense ranges are split;
@@ -34,7 +33,7 @@ Each pass gives a bounded oldest-first subset of source generations enough time
 for finality checks and useful scanning. Deferred generations retain their saved
 data and take priority after older generations advance.
 
-The job uses the RPC from the Developer example, `https://rpc-robinhood.blockmachine.io`,
+The job uses the public Pinax RPC, `https://robinhood.rpc.pinax.network/v1/`,
 or the single `ROBINHOOD_RPC_URL` override. Requests are spaced by 350 ms and log
 ranges contain at most 10,000 blocks. It runs every minute using the existing
 `CRON_SECRET` and saves to the existing private operations Blob store

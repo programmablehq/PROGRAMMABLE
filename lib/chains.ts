@@ -3,6 +3,7 @@ import { defineChain } from "viem";
 export const ROBINHOOD_CHAIN_ID = 4_663 as const;
 export const ROBINHOOD_MAINNET_RPC_URL =
   "https://rpc.mainnet.chain.robinhood.com";
+export const ROBINHOOD_PINAX_RPC_URL = "https://robinhood.rpc.pinax.network/v1/";
 export const ROBINHOOD_BLOCK_EXPLORER_URL =
   "https://robinhoodchain.blockscout.com";
 export const ROBINHOOD_MULTICALL3_ADDRESS =

@@ -210,6 +210,8 @@ type RouterManifest = {
   getters: Record<string, GetterDescriptor | null>;
 };
 
+type DocumentFetch = (url: URL, options: { signal: AbortSignal }) => Promise<Response>;
+
 export async function verifyLaunchStampWithViem({
   query,
   rpcUrl,
@@ -217,6 +219,7 @@ export async function verifyLaunchStampWithViem({
   discoveryUrl = DEFAULT_DISCOVERY_URL,
   block = "finalized",
   rpcFetch,
+  documentFetch = fetch,
 }: {
   query: Query;
   rpcUrl?: string;
@@ -224,15 +227,16 @@ export async function verifyLaunchStampWithViem({
   discoveryUrl?: string;
   block?: "finalized" | bigint;
   rpcFetch?: typeof fetch;
+  documentFetch?: DocumentFetch;
 }) {
-  const discovery = await fetchJson(discoveryUrl);
+  const discovery = await fetchJson(discoveryUrl, documentFetch);
   if (!Number.isSafeInteger(selectedChainId) || selectedChainId <= 0) {
     return result("indeterminate", "chain-id-invalid", query);
   }
   const selected = discovery.chains?.find((chain: { chainId: number }) => chain.chainId === selectedChainId);
   const manifestUrl = selected?.manifestUrl ?? (selectedChainId === 1 ? discovery.manifestUrl : null);
   if (!manifestUrl) return result("unavailable", "chain-not-discovered", query);
-  const manifest = await fetchJson(manifestUrl);
+  const manifest = await fetchJson(manifestUrl, documentFetch);
   if (manifest.chainId !== selectedChainId ||
       (selectedChainId !== 1 && manifest.caip2 !== `eip155:${selectedChainId}`)) {
     return result("indeterminate", "manifest-chain-mismatch", query);
@@ -331,7 +335,7 @@ export async function verifyLaunchStampWithViem({
       return result("indeterminate", "router-runtime-mismatch", query);
     }
 
-    const { abi, sha256 } = await fetchAbi(router.abiUrl);
+    const { abi, sha256 } = await fetchAbi(router.abiUrl, documentFetch);
     if (sha256 !== router.abiSha256) {
       return result("indeterminate", "router-abi-hash-mismatch", query);
     }
@@ -1042,8 +1046,8 @@ function canonicalType(input: {
   return `(${components.map(canonicalType).join(",")})${suffix}`;
 }
 
-async function fetchAbi(url: string) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+async function fetchAbi(url: string, documentFetch: DocumentFetch) {
+  const response = await documentFetch(checkedHttpsOrLocalUrl(url), { signal: AbortSignal.timeout(10_000) });
   if (!response.ok) throw new Error(`ABI HTTP ${response.status}`);
   const bytes = new Uint8Array(await response.arrayBuffer());
   return {
@@ -1052,9 +1056,9 @@ async function fetchAbi(url: string) {
   };
 }
 
-async function fetchJson(url: string) {
+async function fetchJson(url: string, documentFetch: DocumentFetch) {
   const parsed = checkedHttpsOrLocalUrl(url);
-  const response = await fetch(parsed, { signal: AbortSignal.timeout(10_000) });
+  const response = await documentFetch(parsed, { signal: AbortSignal.timeout(10_000) });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
 }

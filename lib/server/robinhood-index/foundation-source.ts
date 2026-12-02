@@ -1,5 +1,5 @@
 import { createPublicClient, erc20Abi, http, type PublicClient } from "viem";
-import { ROBINHOOD_MAINNET_RPC_URL } from "@/lib/chains";
+import { ROBINHOOD_MAINNET_RPC_URL, ROBINHOOD_PINAX_RPC_URL } from "@/lib/chains";
 import { parseFoundationAvailability } from "@/lib/module-foundation/availability";
 import { type FoundationDeploymentBinding } from "@/lib/module-foundation/client";
 import { FOUNDATION_INFRASTRUCTURE } from "@/lib/module-foundation/constants";
@@ -80,7 +80,7 @@ export async function configuredFoundationSources(signal: AbortSignal, fetcher: 
 }
 
 function foundationIndexClients(signal: AbortSignal): readonly [PublicClient, PublicClient] {
-  const urls = [process.env.ROBINHOOD_RPC_URL?.trim() || "https://rpc-robinhood.blockmachine.io",
+  const urls = [process.env.ROBINHOOD_RPC_URL?.trim() || ROBINHOOD_PINAX_RPC_URL,
     process.env.ROBINHOOD_RPC_SECONDARY_URL?.trim() || ROBINHOOD_MAINNET_RPC_URL].map(value => new URL(value));
   if (urls.some(url => url.protocol !== "https:" || url.username || url.password) || urls[0].hostname === urls[1].hostname) {
     throw new Error("Independent Foundation index providers are required");
