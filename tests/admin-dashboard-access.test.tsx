@@ -12,7 +12,7 @@ describe("admin dashboard wallet boundary", () => {
   it.each(WEBSITE_ADMIN_WALLETS.flatMap((wallet) => [wallet, wallet.toLowerCase()]))(
     "shows one dashboard entry for the authenticated admin %s", account => {
       const html = menu(account);
-      expect(html).toContain('href="/admin/modules"');
+      expect(html).toContain('href="/admin/custom-launch-reviews"');
       expect(html.match(/Admin Dashboard/g)).toHaveLength(1);
       expect(html).not.toContain('tabindex="-1"');
     },

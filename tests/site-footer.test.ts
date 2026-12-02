@@ -35,6 +35,7 @@ describe("Site footer", () => {
 
   it("links API access, developer guidance and privacy", () => {
     expect(footerSource).not.toContain('href: "/developers/modules"');
+    expect(footerSource).toContain('href: "/explore"');
     expect(footerSource).toContain('href: "/developers/api-keys"');
     expect(footerSource).toContain("href: DOCUMENTATION.quickstart");
     expect(footerSource).not.toContain('href: "/developers/hooks"');

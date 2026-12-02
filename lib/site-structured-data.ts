@@ -25,7 +25,7 @@ export const programmableSiteStructuredData = {
       "@id": WEBSITE_ID,
       name: "Programmable",
       url: SITE_ORIGIN,
-      description: "Custom Contracts API",
+      description: "Coin discovery and the Custom Contracts API",
       inLanguage: "en",
       publisher: { "@id": ORGANIZATION_ID },
     },

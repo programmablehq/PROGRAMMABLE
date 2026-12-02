@@ -6,14 +6,24 @@ const root = process.cwd();
 const read = (path: string) => readFileSync(join(root, path), "utf8");
 
 describe("landing page contract", () => {
-  it("keeps the archived Explore views connected to the unified directory", () => {
+  it("keeps the landing page at home and opens unified Explore", () => {
+    const homePage = read("app/page.tsx");
     const explorePage = read("app/explore/page.tsx");
     const chainPage = read("app/explore/[chain]/page.tsx");
+    const navigation = read("components/site-navigation.tsx");
+
+    expect(homePage).toContain("import { LandingPage }");
+    expect(homePage).toContain("return <LandingPage />");
     expect(explorePage).toContain("<UnifiedLaunchesView />");
     expect(explorePage).toContain('canonical: "/explore"');
     expect(chainPage).toContain('redirect("/explore")');
     expect(explorePage).toContain("import { UnifiedLaunchesView }");
     expect(explorePage).not.toContain("cookies()");
+    expect(navigation).toContain('{ href: "/explore", label: "Explore" }');
+    expect(navigation).toContain('href="/"');
+    expect(homePage).toContain("description: pageDescription");
+    expect(homePage).toContain("openGraph:");
+    expect(homePage).toContain("twitter:");
   });
 
   it("uses one black star field across routes and one exact floral landing foreground", () => {
@@ -195,6 +205,16 @@ describe("landing page contract", () => {
     expect(navigation).toContain('href="/"');
     expect(navigation).not.toContain("function restartHome(");
     expect(navigation).not.toContain('window.location.assign("/")');
+  });
+
+  it("opens Explore as its own route from the shared topbar", () => {
+    const navigation = read("components/site-navigation.tsx");
+
+    expect(navigation).toContain('{ href: "/explore", label: "Explore" }');
+    expect(navigation).not.toContain("prepareLandingExploreNavigation(");
+    expect(navigation).not.toContain(
+      'window.history.pushState(null, "", "/#explore")',
+    );
   });
 
   it("uses fluid shared gutters instead of a desktop to mobile width jump", () => {

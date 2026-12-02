@@ -150,9 +150,14 @@ describe("agent-readable public surface", () => {
       "https://programmable.market/openapi.json",
     );
     expect(programmableLlmsIndex).toContain(
-      "https://api.programmable.market/v4/chains/4663/finalized-launch-projections",
+      "0x7987f03462200b3D8A072E02C89A8A41dCB124EE",
     );
-    expect(programmableLlmsIndex).not.toMatch(/\/api\/explore|\/launch\/modules|\/api\/custom-ai/u);
+    expect(programmableLlmsIndex).toContain(
+      "Finalized Router records can surface as provenance-only Custom entries after 64 confirmations.",
+    );
+    expect(programmableLlmsIndex).toContain(
+      "every Stock family, and Custom launches without a verified Registry record or finalized Router stamp",
+    );
     expect(programmableLlmsIndex).not.toMatch(
       /^# Programmable Launch Stamp Router$/mu,
     );
@@ -257,10 +262,7 @@ describe("agent-readable public surface", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("application/json");
     expect(response.headers.get("access-control-allow-origin")).toBe("*");
-    const publishedOpenApi = await response.json();
-    expect(publishedOpenApi.paths["/v1/custom-launches"])
-      .toEqual(programmablePublicOpenApi.paths["/v1/custom-launches"]);
-    expect(Object.keys(publishedOpenApi.paths)).not.toContain("/api/explore");
+    await expect(response.json()).resolves.toEqual(programmablePublicOpenApi);
   });
 
   it("keeps legacy reads live and exposes the V1 and V2 write fences", () => {
@@ -462,7 +464,7 @@ describe("agent-readable public surface", () => {
     expect(unacceptableResponse.headers.get("vary")).toBe("Accept");
   });
 
-  it("returns the same public error for retired website APIs", async () => {
+  it("removes the retired prediction product from public pages and APIs", async () => {
     const deploymentConfig = JSON.parse(
       readFileSync(new URL("../vercel.json", import.meta.url), "utf8"),
     ) as {
@@ -487,7 +489,7 @@ describe("agent-readable public surface", () => {
       source: "/api/prediction/:match*",
       destination: "/api/retired-prediction",
     });
-    expect(proxyConfig.matcher).toContain("/api/:path*");
+    expect(proxyConfig.matcher).toContain("/api/prediction/:path*");
 
     for (const response of [
       getRetiredPredictionApi(),
@@ -511,13 +513,7 @@ describe("agent-readable public surface", () => {
         message: "No public Programmable API route matches this path.",
       },
     });
-    for (const path of [
-      "/api/prediction",
-      "/api/prediction/v2/directory",
-      "/api/custom-ai/capabilities",
-      "/api/module-mode/indexer/v1",
-      "/api/explore/ethereum",
-    ]) {
+    for (const path of ["/api/prediction", "/api/prediction/v2/directory"]) {
       for (const method of [
         "GET",
         "HEAD",

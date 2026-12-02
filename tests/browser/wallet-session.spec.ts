@@ -83,7 +83,7 @@ test("only the admin wallet gets one dashboard entry, including keyboard and acc
   const navigation = header.getByRole("navigation", { name: "Menu navigation", exact: true });
   await expect(link).toHaveCount(1);
   await expect(link).toHaveAttribute("href", "/admin/custom-launch-reviews");
-  for (const name of ["API keys", "API docs"]) {
+  for (const name of ["Explore", "API keys", "API docs"]) {
     await page.keyboard.press("Tab");
     await expect(navigation.getByRole("link", { name, exact: true })).toBeFocused();
   }

@@ -5,6 +5,7 @@ import styles from "@/components/site-footer.module.css";
 import { DOCUMENTATION } from "@/lib/documentation";
 
 const productLinks = [
+  { href: "/explore", label: "Explore" },
   { href: "/developers/api-keys", label: "API keys" },
   { href: DOCUMENTATION.quickstart, label: "API docs" },
 ];

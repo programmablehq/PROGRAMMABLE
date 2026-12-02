@@ -5,26 +5,13 @@ const SITE_ORIGIN = "https://programmable.market";
 
 const PUBLIC_ROUTES = [
   "",
+  "/explore",
   "/developers/api-keys",
-  DOCUMENTATION.quickstart,
-  DOCUMENTATION.developers,
-  DOCUMENTATION.customLaunch,
-  DOCUMENTATION.base,
-  DOCUMENTATION.hyperevm,
-  DOCUMENTATION.elysium,
-  DOCUMENTATION.indexing,
-  DOCUMENTATION.ethereumIndexing,
-  DOCUMENTATION.robinhoodIndexing,
-  DOCUMENTATION.verify,
-  DOCUMENTATION.api,
-  DOCUMENTATION.launchStamps,
-  DOCUMENTATION.ethereumStamp,
-  DOCUMENTATION.status,
-  DOCUMENTATION.trust,
   "/agents.md",
   "/llms.txt",
   "/llms-full.txt",
   "/privacy",
+  ...Object.values(DOCUMENTATION).filter((route) => !route.startsWith("/docs/launch/")),
 ] as const;
 
 export default function sitemap(): MetadataRoute.Sitemap {

@@ -26,7 +26,7 @@ const plexMono = IBM_Plex_Mono({
 
 const siteUrl = new URL("https://programmable.market");
 const siteDescription =
-  "Prepare and verify your custom smart contract launch through the Programmable API.";
+  "Explore coins on Programmable and launch custom contracts through the API.";
 const socialImageUrl = new URL(
   "/og/programmable-landing-preview-v2-1200x630.jpg",
   siteUrl,
@@ -74,7 +74,7 @@ export const metadata: Metadata = {
     type: "website",
     url: siteUrl,
     siteName: "Programmable",
-    title: "Programmable · Custom Contracts API",
+    title: "Programmable",
     description: siteDescription,
     images: [
       {
@@ -89,7 +89,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Programmable · Custom Contracts API",
+    title: "Programmable",
     description: siteDescription,
     creator: "@ProgrammableHQ",
     images: [

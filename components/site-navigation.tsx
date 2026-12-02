@@ -22,11 +22,14 @@ import { DOCUMENTATION } from "@/lib/documentation";
 import styles from "@/components/site-navigation.module.css";
 
 const desktopNavItems = [
+  { href: "/explore", label: "Explore" },
   { href: "/developers/api-keys", label: "API keys" },
-  { href: DOCUMENTATION.quickstart, label: "API docs", activePath: "/docs" },
 ];
 
-const mobileNavItems = desktopNavItems;
+const mobileNavItems = [
+  ...desktopNavItems,
+  { href: DOCUMENTATION.quickstart, label: "API docs", activePath: "/docs" },
+];
 
 function warmNavigationRoute(
   router: ReturnType<typeof useRouter>,
@@ -155,8 +158,8 @@ function HeaderWalletActions({ open, triggerRef, onClose }: Readonly<{
   </div>;
 }
 
-function isCurrent(pathname: string, item: (typeof desktopNavItems)[number]) {
-  const activePath = "activePath" in item ? item.activePath : item.href;
+function isCurrent(pathname: string, item: Readonly<{ href: string; activePath?: string }>) {
+  const activePath = item.activePath ?? item.href;
 
   return pathname === activePath || pathname.startsWith(`${activePath}/`);
 }

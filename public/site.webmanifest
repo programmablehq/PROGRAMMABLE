@@ -1,7 +1,7 @@
 {
   "name": "Programmable",
   "short_name": "Programmable",
-  "description": "Launch custom smart contracts through the Programmable API",
+  "description": "Explore coins and launch custom smart contracts through the Programmable API",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#000000",

@@ -34,12 +34,12 @@ const docsSearch = read("components/docs-search.tsx");
 const docsCss = read("components/docs-experience.module.css");
 
 describe("Docs information architecture", () => {
-  it("advertises the API quickstart as the documentation entry", () => {
+  it("uses one canonical project overview instead of redirecting to a specialist guide", () => {
     expect(docsIndex).toContain('alternates: { canonical: "/docs" }');
     expect(docsIndex).toContain('title="Programmable"');
     expect(docsIndex).not.toContain("redirect(");
     expect(sitemap().map((entry) => entry.url)).toContain(
-      "https://programmable.market/docs/developers/custom-launch-quickstart",
+      "https://programmable.market/docs",
     );
   });
 
@@ -159,14 +159,14 @@ describe("Docs information architecture", () => {
   it("publishes the canonical GitBook pages without native docs duplicates", () => {
     const urls = sitemap().map((entry) => entry.url);
     expect(urls).toEqual(expect.arrayContaining([
-      "https://programmable.market/docs/developers/custom-launch-quickstart",
+      "https://programmable.market/docs",
       "https://programmable.market/docs/developers/custom-launch-quickstart/custom-launch",
       "https://programmable.market/docs/developers/custom-launch-quickstart/base-custom-launch",
       "https://programmable.market/docs/developers/custom-launch-quickstart/hyperevm-custom-launch",
+      "https://programmable.market/docs/developers/indexing/foundation-indexing",
       "https://programmable.market/docs/developers/indexing/robinhood-terminal-indexer",
     ]));
-    expect(urls).not.toContain("https://programmable.market/docs/launch/custom-ai");
-    expect(urls.some(url => url.includes("/developer-reference/") || url.includes("/docs/models/"))).toBe(false);
+    expect(urls.some(url => url.includes("/developer-reference/") || url.includes("/docs/models/") || url.includes("/docs/launch/"))).toBe(false);
     expect(new Set(urls).size).toBe(urls.length);
   });
 
