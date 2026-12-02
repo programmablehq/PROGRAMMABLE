@@ -172,13 +172,7 @@ function sortJsonKeys(value: unknown): unknown {
 }
 
 describe("Robinhood terminal and indexer documentation", () => {
-  it("redirects the Custom AI guide before the edge GitBook rewrite", async () => {
-    const redirect = {
-      source: "/docs/models/custom-ai",
-      destination: "/docs/launch/custom-ai",
-      permanent: false,
-    };
-    expect(await nextConfig.redirects?.()).toContainEqual(redirect);
+  it("retires the Custom AI guide before the GitBook rewrite", async () => {
     for (const suffix of ["", "/"]) {
       let response = await unstable_getResponseFromNextConfig({
         url: `https://programmable.market/docs/models/custom-ai${suffix}`,
@@ -190,17 +184,16 @@ describe("Robinhood terminal and indexer documentation", () => {
           url: getRedirectUrl(response)!, nextConfig,
         });
       }
-      expect(getRedirectUrl(response)).toBe("https://programmable.market/docs/launch/custom-ai");
+      expect(getRedirectUrl(response)).toBe("https://programmable.market/");
     }
     const legacy = await unstable_getResponseFromNextConfig({
       url: "https://programmable.market/developer-reference/custom-ai", nextConfig,
     });
-    expect(getRedirectUrl(legacy)).toBe("https://programmable.market/docs/launch/custom-ai");
+    expect(getRedirectUrl(legacy)).toBe("https://programmable.market/");
     const canonical = await unstable_getResponseFromNextConfig({
       url: "https://programmable.market/docs/launch/custom-ai", nextConfig,
     });
-    expect(getRewrittenUrl(canonical)).toBe("https://proxy.gitbook.site/sites/site_V93gQ/launch/custom-ai");
-    expect(getRedirectUrl(canonical)).toBeNull();
+    expect(getRedirectUrl(canonical)).toBe("https://programmable.market/");
   });
   it("serves every documentation path through GitBook without native guide exceptions", async () => {
     const rewriteOnly = { ...nextConfig, redirects: async () => [] };

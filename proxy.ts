@@ -3,13 +3,9 @@ import { NextResponse } from "next/server";
 
 import { negotiatePageRepresentation } from "@/lib/content-negotiation";
 import { buildProgrammableHomeMarkdown } from "@/lib/developer-docs-content";
+import { isRetiredWebsiteApi } from "@/lib/website-product-scope";
 
-function isRetiredPredictionApi(pathname: string): boolean {
-  return pathname === "/api/prediction" ||
-    pathname.startsWith("/api/prediction/");
-}
-
-function retiredPredictionApiResponse(): NextResponse {
+function retiredWebsiteApiResponse(): NextResponse {
   return NextResponse.json(
     {
       schemaVersion: "programmable.api-error.v1",
@@ -66,8 +62,11 @@ export function proxy(request: NextRequest) {
     }
     return NextResponse.next();
   }
-  if (isRetiredPredictionApi(request.nextUrl.pathname)) {
-    return retiredPredictionApiResponse();
+  if (isRetiredWebsiteApi(request.nextUrl.pathname)) {
+    return retiredWebsiteApiResponse();
+  }
+  if (request.nextUrl.pathname !== "/") {
+    return NextResponse.next();
   }
 
   if (request.method !== "GET" && request.method !== "HEAD") {
@@ -99,5 +98,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/AGENTS.md", "/api/prediction/:path*"],
+  matcher: ["/", "/AGENTS.md", "/api/:path*"],
 };

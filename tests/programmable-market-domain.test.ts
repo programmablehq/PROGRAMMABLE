@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { getRedirectUrl, unstable_getResponseFromNextConfig } from "next/experimental/testing/server";
 import { describe, expect, it } from "vitest";
 import nextConfig from "../next.config";
 import robots from "../app/robots";
@@ -51,14 +52,13 @@ describe("programmable.market website origin", () => {
     ]);
   });
 
-  it("redirects historical Stock-Paired documentation to its GitBook reference", async () => {
-    expect(await nextConfig.redirects?.()).toContainEqual({
-      source: "/docs/models/stock-paired",
-      destination: "/docs/developers/machine-readable/fee-versions#stock-paired",
-      permanent: false,
+  it("redirects retired product documentation to Programmable", async () => {
+    const response = await unstable_getResponseFromNextConfig({
+      url: "https://programmable.market/docs/models/stock-paired",
+      nextConfig,
     });
+    expect(getRedirectUrl(response)).toBe("https://programmable.market/");
     const routes = sitemap().map(({ url }) => url);
-    expect(routes).toContain("https://programmable.market/docs/developers/machine-readable/fee-versions");
     expect(routes).not.toContain("https://programmable.market/developer-reference/stock-paired");
     expect(routes).not.toContain("https://programmable.market/docs/models/stock-paired");
   });

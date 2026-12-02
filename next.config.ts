@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { GITBOOK_PROXY_ORIGIN, LEGACY_DOCUMENTATION } from "./lib/documentation";
+import { DOCUMENTATION, GITBOOK_PROXY_ORIGIN, LEGACY_DOCUMENTATION } from "./lib/documentation";
 
 export function createContentSecurityPolicy(isDevelopment: boolean, appPreviews = false) {
   return [
@@ -130,18 +130,58 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      ...[
+        "/admin/foundation-releases",
+        "/admin/modules",
+        "/analytics",
+        "/developer-reference/custom-ai",
+        "/developer-reference/module-mode",
+        "/developer-reference/module-mode-indexing",
+        "/developer-reference/stock-paired",
+        "/developers/hooks",
+        "/developers/modules",
+        "/docs/creators",
+        "/docs/developers/module-mode",
+        "/docs/economics",
+        "/docs/launch",
+        "/docs/models",
+        "/docs/tokens",
+        "/docs/v4-token",
+        "/explore",
+        "/hookathon",
+        "/late-migration",
+        "/launch",
+        "/markets",
+        "/migration",
+        "/modules",
+        "/ops/classic-v4-canary",
+        "/profile",
+        "/share",
+        "/statistics",
+        "/swap",
+        "/token",
+      ].map((section) => ({
+        source: section + "/:path*",
+        destination: "/",
+        permanent: false,
+      })),
       {
-        source: "/swap",
-        destination: "/explore",
-        permanent: true,
-      },
-      { source: "/llms.txt", destination: "/docs/llms.txt", permanent: false },
-      { source: "/llms-full.txt", destination: "/docs/llms-full.txt", permanent: false },
-      {
-        source: "/docs/developers/module-mode-indexing.md",
-        destination: "/developers/module-mode-indexing-v1.md",
+        source: "/docs",
+        destination: DOCUMENTATION.quickstart,
         permanent: false,
       },
+      ...[
+        "/docs/developers/indexing/foundation-indexing",
+        "/docs/developers/indexing/module-mode-indexing",
+        "/docs/developers/module-mode-indexing",
+        "/docs/developers/module-mode-indexing.md",
+        "/docs/llms.txt",
+        "/docs/llms-full.txt",
+      ].map((source) => ({
+        source,
+        destination: source.startsWith("/docs/llms") ? source.slice(5) : DOCUMENTATION.quickstart,
+        permanent: false,
+      })),
       {
         source: "/docs/developers/custom-launch.md",
         destination: "/developers/custom-launch-api-v1.md",

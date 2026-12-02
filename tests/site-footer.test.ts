@@ -11,19 +11,13 @@ const footerStyles = readFileSync(
 );
 
 describe("Site footer", () => {
-  it("keeps the landing footer frameless and links Explore to the directory", () => {
-    expect(footerSource).toContain('href: "/explore"');
+  it("keeps the footer frameless", () => {
     expect(footerSource).toContain("data-site-footer");
     expect(footerSource).not.toContain("liquid-glass-surface");
   });
 
-  it("links the public analytics shortcut from Resources", () => {
-    expect(footerSource).toContain('href: "/analytics"');
-    expect(footerSource).toContain('label: "Analytics"');
-  });
-
-  it("does not prefetch internal footer destinations, including the analytics redirect", () => {
-    expect(footerSource.match(/prefetch=\{false\}/gu)).toHaveLength(4);
+  it("does not prefetch internal footer destinations", () => {
+    expect(footerSource.match(/prefetch=\{false\}/gu)).toHaveLength(3);
     expect(footerSource).toMatch(
       /className=\{styles\.brandLink\}[\s\S]{0,100}prefetch=\{false\}/u,
     );
@@ -34,23 +28,17 @@ describe("Site footer", () => {
 
   it("links the official Discord from Resources", () => {
     expect(footerSource).toContain(
-      'href: "https://discord.com/invite/programmable"',
+      'href="https://discord.com/invite/programmable"',
     );
-    expect(footerSource).toContain('label: "Discord"');
+    expect(footerSource).toContain('aria-label="Discord support (opens in a new tab)"');
   });
 
-  it("links the official X account from Resources", () => {
-    expect(footerSource).toContain(
-      'href: "https://x.com/ProgrammableHQ"',
-    );
-    expect(footerSource).toContain('label: "X"');
-  });
-
-  it("offers hook building without module API contribution links", () => {
+  it("links API access, developer guidance and privacy", () => {
     expect(footerSource).not.toContain('href: "/developers/modules"');
-    expect(footerSource).toContain('href: "/developers/api-keys?guide=custom-hook"');
+    expect(footerSource).toContain('href: "/developers/api-keys"');
+    expect(footerSource).toContain("href: DOCUMENTATION.quickstart");
     expect(footerSource).not.toContain('href: "/developers/hooks"');
-    expect(footerSource).toContain('href: "/analytics"');
+    expect(footerSource).not.toContain('href: "/analytics"');
     expect(footerSource).not.toContain('href: "https://dune.com/programmablehq/analytics"');
     expect(footerSource).toContain('href: "/privacy"');
     expect(footerSource).not.toContain('href: "/agents.md"');

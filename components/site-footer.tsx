@@ -5,35 +5,8 @@ import styles from "@/components/site-footer.module.css";
 import { DOCUMENTATION } from "@/lib/documentation";
 
 const productLinks = [
-  { href: "/explore", label: "Explore" },
-  { href: "/launch", label: "Launch" },
-  { href: "/launch/modules/foundation", label: "Modules" },
   { href: "/developers/api-keys", label: "API keys" },
-  { href: "/profile", label: "Profile" },
-  { href: DOCUMENTATION.home, label: "Docs" },
-];
-
-const resourceLinks = [
-  { href: "/developers/api-keys?guide=custom-hook", label: "Build a custom hook" },
-  {
-    href: "/analytics",
-    label: "Analytics",
-  },
-  {
-    href: "https://dexscreener.com/robinhood/0x3df16f271060e4941c0386047def159f42e629dc0455db623c5b363eeacbcc1d",
-    label: "DEX Screener",
-    external: true,
-  },
-  {
-    href: "https://discord.com/invite/programmable",
-    label: "Discord",
-    external: true,
-  },
-  {
-    href: "https://x.com/ProgrammableHQ",
-    label: "X",
-    external: true,
-  },
+  { href: DOCUMENTATION.quickstart, label: "API docs" },
 ];
 
 const informationLinks = [
@@ -73,7 +46,7 @@ export function SiteFooter() {
           <ul>
             {productLinks.map((link) => (
               <li key={link.href}>
-                {link.href === DOCUMENTATION.home ? (
+                {link.href === DOCUMENTATION.quickstart ? (
                   <a href={link.href}>{link.label}</a>
                 ) : (
                   <Link href={link.href} prefetch={false}>{link.label}</Link>
@@ -86,32 +59,23 @@ export function SiteFooter() {
         <nav className={styles.column} aria-label="Resources">
           <h2 className={styles.label}>Resources</h2>
           <ul>
-            {resourceLinks.map((link) => (
-              <li key={link.href}>
-                {link.external ? (
-                  <a
-                    href={link.href}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label={`${link.label} (opens in a new tab)`}
-                  >
-                    {link.label}
-                  </a>
-                ) : (
-                  <Link href={link.href} prefetch={false}>
-                    {link.label}
-                  </Link>
-                )}
-              </li>
-            ))}
+            <li>
+              <a
+                href="https://discord.com/invite/programmable"
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Discord support (opens in a new tab)"
+              >
+                Discord support
+              </a>
+            </li>
           </ul>
         </nav>
 
         <section className={styles.risk}>
           <h2 className={styles.label}>Risk notice</h2>
           <p>
-            Transactions are irreversible. Tokens may lose all value or be
-            difficult to sell. No financial advice or guarantees.
+            Review the prepared transaction and confirm it with your wallet.
           </p>
           <nav className={styles.informationLinks} aria-label="Site information">
             {informationLinks.map((link) => (
