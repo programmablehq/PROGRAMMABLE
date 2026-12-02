@@ -73,6 +73,8 @@ If the website is unavailable, check a CLI submission with the [status command f
 
 Base, HyperEVM and Elysium offer a public readiness check without an API key. New public launches require both `ready: true` and `publicLaunchAuthorized: true`. Check those fields even when `mode` is `active`. [Base readiness](https://api.programmable.market/v4/chains/8453/readiness) · [HyperEVM readiness](https://api.programmable.market/v4/chains/999/readiness) · [Elysium readiness](https://api.programmable.market/v4/chains/99901/readiness)
 
+On Robinhood, the capabilities endpoint can return HTTP `200` while new plans are disabled. Wait for `availability.operations.create.state` to be `active` before starting a new plan. When `availability.operations.read.state` is `active`, you can still read a saved plan using its original `resumeUrl` and your existing API key. [Robinhood capabilities](https://api.programmable.market/v4/chains/4663/custom-launch-capabilities)
+
 If readiness returns HTTP 503, pause new submissions and recheck with backoff. For an existing submission, keep following its original launch ID through the status command above. If submission timed out before returning an ID, keep the original packed bytes and idempotency key for the retry. If you already signed, save the transaction hash and check the original transaction before signing again.
 
 ### Review and signing
