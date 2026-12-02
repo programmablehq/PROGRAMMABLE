@@ -42,6 +42,8 @@ Use `view=indexed` to page through the Ethereum catalog. The default `view=live`
 
 You can also look up finalized Custom Launches directly through the public API while Explore is unavailable. Match the token address in `launches` on the selected chain. Pass each page's `nextCursor` as `cursor` until you find the token or reach `null`. [Ethereum finalized launches](https://api.programmable.market/v3/finalized-custom-launches?limit=25) · [Elysium finalized launches](https://api.programmable.market/v4/chains/99901/finalized-custom-launches?limit=25)
 
+The Ethereum finalized feed can list a launch while a contract's source verification still needs attention. Check the published source and build for each contract on the original chain. Keep the feed's `resourceId` and `finality.transactionHash` when checking the launch or asking support. [Find a saved launch](custom-launch-quickstart.md#find-a-saved-launch)
+
 Read every page through `page.totalPages`. Deduplicate by chain ID and token address. Keep each page's `sourceEvidence` with its rows and preserve the Ethereum entries' `provenance`. For a complete onchain history, backfill the original sources in the selected guide, including historical releases and launches excluded from the website's display.
 
 For a verified integration:
