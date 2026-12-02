@@ -4452,14 +4452,6 @@ export function WalletButton({ compact = false }: { compact?: boolean }) {
           <span>{shortenAddress(wallet.account)}</span>
         </div>
         <Link
-          href="/profile"
-          prefetch={false}
-          tabIndex={menuOpen ? undefined : -1}
-          onClick={() => setMenuOpen(false)}
-        >
-          Profile
-        </Link>
-        <Link
           href="/developers/api-keys"
           prefetch={false}
           tabIndex={menuOpen ? undefined : -1}

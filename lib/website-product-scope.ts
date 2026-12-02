@@ -20,7 +20,16 @@ const retiredWebsiteApiPaths = [
   "/api/trade",
 ];
 
+export function isLocalCustomAiPreview(): boolean {
+  return process.env.NODE_ENV === "development" &&
+    process.env.CUSTOM_AI_LOCAL_PREVIEW === "true";
+}
+
 export function isRetiredWebsiteApi(pathname: string): boolean {
+  if ((pathname === "/api/custom-ai" || pathname.startsWith("/api/custom-ai/")) &&
+      isLocalCustomAiPreview()) {
+    return false;
+  }
   return retiredWebsiteApiPaths.some((prefix) =>
     pathname === prefix || pathname.startsWith(prefix + "/"));
 }

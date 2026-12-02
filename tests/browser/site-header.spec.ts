@@ -19,43 +19,43 @@ test.beforeEach(async ({ page }) => { await page.goto(origin); });
 
 const menuName = /^(Open|Close) menu$/;
 
-test("Module Mode shares the site navigation and keeps the account inside its menu", async ({ page }) => {
-  await page.goto(`${origin}/launch/modules/foundation`);
+test("API navigation keeps the account inside its menu", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   const header = page.getByRole("banner");
   const navigation = header.getByRole("navigation", { name: "Primary navigation" });
   await expect(navigation).toBeVisible();
-  await expect(navigation.getByRole("link", { name: "Launch a token", exact: true })).toBeVisible();
+  await expect(navigation.getByRole("link", { name: "API docs", exact: true })).toBeVisible();
   await expect(header.getByText("Connected wallet", { exact: true })).not.toBeVisible();
   await expect(header.getByLabel("Connected wallet 0xaaaa…aaaa")).toHaveCount(0);
   await header.getByRole("button", { name: "Open menu", exact: true }).click();
   await expect(header.getByRole("group", { name: "Wallet actions", exact: true })).toContainText("Connected wallet");
   await expect(header.getByRole("button", { name: "Disconnect", exact: true })).toBeVisible();
-  await navigation.getByRole("link", { name: "Explore", exact: true }).click();
-  await expect(page).toHaveURL(`${origin}/explore`);
+  await navigation.getByRole("link", { name: "API keys", exact: true }).click();
+  await expect(page).toHaveURL(`${origin}/developers/api-keys`);
   await page.goBack();
-  await expect(page).toHaveURL(`${origin}/launch/modules/foundation`);
+  await expect(page).toHaveURL(`${origin}/`);
   await expect(navigation).toBeVisible();
   await expect(header.getByRole("button", { name: "Open menu", exact: true })).toHaveAttribute("aria-expanded", "false");
 });
 
-test("one navigation menu includes the connected profile; Escape, outside click and focus work", async ({page}) => {
+test("one mobile menu includes API routes and wallet actions", async ({page}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   const trigger = page.getByRole("button", {name:menuName});
   await trigger.click();
   const menu = page.getByRole("group",{name:"Wallet actions",exact:true});
   const navigation = page.getByRole("navigation", {name:"Menu navigation",exact:true});
-  await expect(navigation.getByRole("link")).toHaveText(["AI Chat", "API keys", "Docs", "Analytics"]);
-  await expect(navigation.getByRole("link", { name: "AI Chat", exact: true })).toHaveAttribute("href", "/launch/custom-ai");
+  await expect(navigation.getByRole("link")).toHaveText(["API keys", "API docs"]);
   await expect(navigation.getByRole("link", { name: "API keys", exact: true })).toHaveAttribute("href", "/developers/api-keys");
-  await expect(navigation.getByRole("link", { name: "Analytics", exact: true })).toHaveAttribute("href", "/analytics");
+  await expect(navigation.getByRole("link", { name: "API docs", exact: true })).toHaveAttribute("href", "/docs/developers/custom-launch-quickstart");
   await expect(menu.getByRole("button")).toHaveText(["Disconnect"]);
-  await expect(menu.getByRole("link", { name: "Profile", exact: true })).toHaveAttribute("href", "/profile");
+  await expect(menu.getByRole("link", { name: "Profile", exact: true })).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
   await expect(trigger).toBeFocused();
   await trigger.click();
   await page.keyboard.press("Tab");
-  await expect(navigation.getByRole("link",{name:"AI Chat",exact:true})).toBeFocused();
+  await expect(navigation.getByRole("link",{name:"API keys",exact:true})).toBeFocused();
   await page.getByRole("link",{name:"Outside control"}).click();
   await expect(menu).toHaveCount(0);
   await expect(trigger).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
@@ -126,7 +126,7 @@ test("keyboard navigation opens instantly and returns focus without trapping the
   const sheet = navigation.locator("../..");
   await expect(sheet).toHaveCSS("transition-duration", "0s");
   await page.keyboard.press("Tab");
-  await expect(navigation.getByRole("link", { name: "Explore", exact: true })).toBeFocused();
+  await expect(navigation.getByRole("link", { name: "API keys", exact: true })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
   await expect(navigation).not.toBeVisible();

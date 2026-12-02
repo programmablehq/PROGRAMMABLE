@@ -69,6 +69,7 @@ async function expectMethods(page: Page, methods: string[]) {
 }
 
 test("only the admin wallet gets one dashboard entry, including keyboard and account changes", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await open(page);
   const header = page.getByRole("banner");
   await header.getByRole("button", { name: /^(Open|Close) menu$/ }).click();
@@ -79,11 +80,12 @@ test("only the admin wallet gets one dashboard entry, including keyboard and acc
   await button.focus();
   await page.keyboard.press("Enter");
   const link = header.getByRole("link", { name: "Admin Dashboard", exact: true });
+  const navigation = header.getByRole("navigation", { name: "Menu navigation", exact: true });
   await expect(link).toHaveCount(1);
-  await expect(link).toHaveAttribute("href", "/admin/modules");
-  for (const name of ["AI Chat", "API keys", "Docs", "Analytics", "Profile"]) {
+  await expect(link).toHaveAttribute("href", "/admin/custom-launch-reviews");
+  for (const name of ["API keys", "API docs"]) {
     await page.keyboard.press("Tab");
-    await expect(header.getByRole("link", { name, exact: true })).toBeFocused();
+    await expect(navigation.getByRole("link", { name, exact: true })).toBeFocused();
   }
   await page.keyboard.press("Tab");
   await expect(header.getByRole("button", { name: "Disconnect", exact: true })).toBeFocused();
@@ -599,7 +601,7 @@ for (const path of ["/profile", "/developers/api-keys"]) {
     const trigger = header.getByRole("button", { name: /^(Open|Close) menu$/ });
     await trigger.click();
     const menu = header.getByRole("group", { name: "Wallet actions", exact: true });
-    await expect(menu.getByRole("link", { name: "Profile", exact: true })).toHaveAttribute("href", "/profile");
+    await expect(menu.getByRole("link", { name: "Profile", exact: true })).toHaveCount(0);
     await expect(menu.getByRole("button", { name: "Copy address", exact: true })).toHaveCount(0);
     await expect(menu.getByRole("button", { name: "Disconnect", exact: true })).toBeVisible();
     await expect(menu.getByRole("button", { name: "Manage wallets", exact: true })).toHaveCount(0);
@@ -633,12 +635,12 @@ for (const path of ["/profile", "/developers/api-keys"]) {
   });
 }
 
-test("the inline wallet menu exposes profile and API access without a management action", async ({ page }) => {
+test("the inline wallet menu exposes API access without a management action", async ({ page }) => {
   await open(page);
   const trigger = inlineWallet(page).getByRole("button", { name: "Manage wallet 0xaaaa…aaaa", exact: true });
   await trigger.click();
   const menu = page.getByRole("group", { name: "Wallet actions", exact: true });
-  await expect(menu.getByRole("link", { name: "Profile", exact: true })).toHaveAttribute("href", "/profile");
+  await expect(menu.getByRole("link", { name: "Profile", exact: true })).toHaveCount(0);
   await expect(menu.getByRole("link", { name: "API keys", exact: true })).toHaveAttribute("href", "/developers/api-keys");
   await expect(menu.getByRole("button", { name: "Manage wallets", exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");

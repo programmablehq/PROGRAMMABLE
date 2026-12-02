@@ -8,7 +8,7 @@ export function AdminDashboardLink({ account, authenticated, menuOpen, onNavigat
   onNavigate: () => void;
 }) {
   if (!authenticated || !isWebsiteAdminWallet(account)) return null;
-  return <Link href="/admin/modules" prefetch={false}
+  return <Link href="/admin/custom-launch-reviews" prefetch={false}
     tabIndex={menuOpen ? undefined : -1} onClick={onNavigate}>
     Admin Dashboard
   </Link>;

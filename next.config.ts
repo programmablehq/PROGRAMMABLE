@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { DOCUMENTATION, GITBOOK_PROXY_ORIGIN, LEGACY_DOCUMENTATION } from "./lib/documentation";
+import { isLocalCustomAiPreview } from "./lib/website-product-scope";
 
 export function createContentSecurityPolicy(isDevelopment: boolean, appPreviews = false) {
   return [
@@ -150,7 +151,6 @@ const nextConfig: NextConfig = {
         "/explore",
         "/hookathon",
         "/late-migration",
-        "/launch",
         "/markets",
         "/migration",
         "/modules",
@@ -165,6 +165,14 @@ const nextConfig: NextConfig = {
         destination: "/",
         permanent: false,
       })),
+      {
+        // The existing localhost-only AI browser fixture still exercises saved drafts.
+        source: isLocalCustomAiPreview()
+          ? "/launch/:path((?!custom-ai(?:/|$)).*)"
+          : "/launch/:path*",
+        destination: "/",
+        permanent: false,
+      },
       {
         source: "/docs",
         destination: DOCUMENTATION.quickstart,
