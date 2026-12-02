@@ -135,6 +135,7 @@ function HeaderWalletActions({ open, triggerRef, onClose }: Readonly<{
       <span>Connected wallet</span>
       <span>{shortenAddress(wallet.account)}</span>
     </p>
+    <Link href="/profile" prefetch={false} onClick={onClose}>Profile</Link>
     <button type="button" aria-disabled={disconnecting || undefined} aria-busy={disconnecting || undefined} onClick={async () => {
       if (busyRef.current) return;
       busyRef.current = true;

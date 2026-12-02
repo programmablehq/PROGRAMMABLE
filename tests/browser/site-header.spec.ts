@@ -49,7 +49,7 @@ test("one mobile menu includes API routes and wallet actions", async ({page}) =>
   await expect(navigation.getByRole("link", { name: "API keys", exact: true })).toHaveAttribute("href", "/developers/api-keys");
   await expect(navigation.getByRole("link", { name: "API docs", exact: true })).toHaveAttribute("href", "/docs/developers/custom-launch-quickstart");
   await expect(menu.getByRole("button")).toHaveText(["Disconnect"]);
-  await expect(menu.getByRole("link", { name: "Profile", exact: true })).toHaveCount(0);
+  await expect(menu.getByRole("link", { name: "Profile", exact: true })).toHaveAttribute("href", "/profile");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
@@ -57,7 +57,7 @@ test("one mobile menu includes API routes and wallet actions", async ({page}) =>
   await trigger.click();
   await page.keyboard.press("Tab");
   await expect(navigation.getByRole("link",{name:"Explore",exact:true})).toBeFocused();
-  await page.getByRole("link",{name:"Outside control"}).click();
+  await page.getByRole("main").click({ position: { x: 8, y: 8 } });
   await expect(menu).toHaveCount(0);
   await expect(trigger).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
 });

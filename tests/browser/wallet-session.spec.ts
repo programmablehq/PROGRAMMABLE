@@ -88,6 +88,8 @@ test("only the admin wallet gets one dashboard entry, including keyboard and acc
     await expect(navigation.getByRole("link", { name, exact: true })).toBeFocused();
   }
   await page.keyboard.press("Tab");
+  await expect(header.getByRole("link", { name: "Profile", exact: true })).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(header.getByRole("button", { name: "Disconnect", exact: true })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(link).toBeFocused();
@@ -601,7 +603,7 @@ for (const path of ["/profile", "/developers/api-keys"]) {
     const trigger = header.getByRole("button", { name: /^(Open|Close) menu$/ });
     await trigger.click();
     const menu = header.getByRole("group", { name: "Wallet actions", exact: true });
-    await expect(menu.getByRole("link", { name: "Profile", exact: true })).toHaveCount(0);
+    await expect(menu.getByRole("link", { name: "Profile", exact: true })).toHaveAttribute("href", "/profile");
     await expect(menu.getByRole("button", { name: "Copy address", exact: true })).toHaveCount(0);
     await expect(menu.getByRole("button", { name: "Disconnect", exact: true })).toBeVisible();
     await expect(menu.getByRole("button", { name: "Manage wallets", exact: true })).toHaveCount(0);
@@ -635,12 +637,12 @@ for (const path of ["/profile", "/developers/api-keys"]) {
   });
 }
 
-test("the inline wallet menu exposes API access without a management action", async ({ page }) => {
+test("the inline wallet menu exposes profile and API access without a management action", async ({ page }) => {
   await open(page);
   const trigger = inlineWallet(page).getByRole("button", { name: "Manage wallet 0xaaaa…aaaa", exact: true });
   await trigger.click();
   const menu = page.getByRole("group", { name: "Wallet actions", exact: true });
-  await expect(menu.getByRole("link", { name: "Profile", exact: true })).toHaveCount(0);
+  await expect(menu.getByRole("link", { name: "Profile", exact: true })).toHaveAttribute("href", "/profile");
   await expect(menu.getByRole("link", { name: "API keys", exact: true })).toHaveAttribute("href", "/developers/api-keys");
   await expect(menu.getByRole("button", { name: "Manage wallets", exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");

@@ -162,7 +162,7 @@ describe("interaction accessibility", () => {
       "utf8",
     );
 
-    expect(source).toContain('href="/developers/api-keys"');
+    expect(source).toContain('href="/profile"');
     expect(source).toContain("aria-controls={wallet ? menuId : undefined}");
     expect(source).toContain('role="group"');
     expect(source).toContain('aria-label="Wallet actions"');
@@ -248,7 +248,7 @@ describe("interaction accessibility", () => {
     });
 
     expect(source).toContain("...desktopNavItems,");
-    expect(source).not.toContain('<Link href="/profile"');
+    expect(source).toContain('<Link href="/profile"');
     expect(source).not.toContain('{ href: "/migration", label: "Migrate" },');
     expect(source).not.toContain("/hookathon");
     expect(source).toContain(

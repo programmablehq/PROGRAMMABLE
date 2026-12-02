@@ -11,6 +11,7 @@ const PUBLIC_ROUTES = [
   "/llms.txt",
   "/llms-full.txt",
   "/privacy",
+  "/profile",
   ...Object.values(DOCUMENTATION).filter((route) => !route.startsWith("/docs/launch/")),
 ] as const;
 

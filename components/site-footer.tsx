@@ -6,6 +6,7 @@ import { DOCUMENTATION } from "@/lib/documentation";
 
 const productLinks = [
   { href: "/explore", label: "Explore" },
+  { href: "/profile", label: "Profile" },
   { href: "/developers/api-keys", label: "API keys" },
   { href: DOCUMENTATION.quickstart, label: "API docs" },
 ];

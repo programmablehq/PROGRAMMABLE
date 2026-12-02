@@ -33,9 +33,10 @@ describe("Site footer", () => {
     expect(footerSource).toContain('aria-label="Discord support (opens in a new tab)"');
   });
 
-  it("links API access, developer guidance and privacy", () => {
+  it("links Explore, profile, API access and developer guidance", () => {
     expect(footerSource).not.toContain('href: "/developers/modules"');
     expect(footerSource).toContain('href: "/explore"');
+    expect(footerSource).toContain('href: "/profile"');
     expect(footerSource).toContain('href: "/developers/api-keys"');
     expect(footerSource).toContain("href: DOCUMENTATION.quickstart");
     expect(footerSource).not.toContain('href: "/developers/hooks"');
