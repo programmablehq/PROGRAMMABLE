@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { generateKeyPairSync, sign } from "node:crypto";
+import { generateKeyPairSync, sign, X509Certificate } from "node:crypto";
 import { rootCertificates } from "node:tls";
 
 import { PGlite } from "@electric-sql/pglite";
@@ -1319,15 +1319,26 @@ describe("Website projection target", () => {
 
   it("requires separate verified TLS configuration and rejects URL SSL overrides", () => {
     const ca = rootCertificates[0]!;
-    const secure = verifiedPostgresTlsConfigurationV1(
-      "postgresql://runtime:secret@db.example.com:5432/postgres",
-      ca,
-    );
-    expect(secure).toMatchObject({
-      servername: "db.example.com",
-      rejectUnauthorized: true,
-      ca,
-    });
+    const certificate = new X509Certificate(ca);
+    const url = "postgresql://runtime:secret@db.example.com:5432/postgres";
+    const clock = vi.spyOn(Date, "now");
+    try {
+      clock.mockReturnValue(certificate.validFromDate.getTime());
+      expect(verifiedPostgresTlsConfigurationV1(url, ca)).toMatchObject({
+        servername: "db.example.com",
+        rejectUnauthorized: true,
+        ca,
+      });
+      for (const invalidTime of [
+        certificate.validFromDate.getTime() - 1,
+        certificate.validToDate.getTime(),
+      ]) {
+        clock.mockReturnValue(invalidTime);
+        expect(() => verifiedPostgresTlsConfigurationV1(url, ca)).toThrow("database CA is invalid");
+      }
+    } finally {
+      clock.mockRestore();
+    }
     for (const mode of [
       "disable", "allow", "prefer", "require", "verify-ca", "verify-full",
     ]) {
