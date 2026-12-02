@@ -4,6 +4,12 @@ This runbook publishes `@programmable/launch` only as an immutable GitHub
 Release from the exact reviewed `production` commit. It does not publish to the
 npm registry and it never grants wallet, signer, or broadcast authority.
 
+## Updating installation instructions
+
+Edit the [public CLI reference](../../public/developers/custom-launch-api-v1.md#install-the-public-cli) for download and verification commands. Update the [Custom Launch quickstart](../public/developers/custom-launch-quickstart.md) for network-specific usage. Both guides can be published between client releases.
+
+The CLI tarball includes `packages/launch/README.md`. The 4.4.3 release binding records its exact SHA-256. Include changes to that file in the source binding for a new client version. Use the public guides above to correct instructions for an existing version.
+
 ## One-time repository controls
 
 The repository must have immutable releases enabled. It must also have one

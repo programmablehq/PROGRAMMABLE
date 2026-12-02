@@ -5,6 +5,7 @@ Use the guide for your task and network: Ethereum Mainnet (`1`), Robinhood Chain
 | Task | Guide |
 | --- | --- |
 | Launch your own contracts | [Custom Launch quickstart](custom-launch-quickstart.md) |
+| Install and verify the launch CLI | [macOS and Linux](https://github.com/programmablehq/PROGRAMMABLE/blob/production/public/developers/custom-launch-api-v1.md#posix-shell) · [Windows PowerShell](https://github.com/programmablehq/PROGRAMMABLE/blob/production/public/developers/custom-launch-api-v1.md#windows-powershell) |
 | Launch on Base, HyperEVM or Elysium | [Base](base-custom-launch.md) · [HyperEVM](hyperevm-custom-launch.md) · [Elysium](elysium-custom-launch.md) |
 | Check request fields and errors | [Custom Launch API](custom-launch.md) |
 | Add coins to a terminal, wallet or explorer | [Index launches](indexing.md) |

@@ -18,7 +18,9 @@ Start new Robinhood Chain (`4663`) integrations with the [open Custom Launch Pla
 
 ## Custom Launch integration
 
-Start with the [quickstart](https://programmable.market/docs/developers/custom-launch-quickstart), choose the network and contract layout, then use the client advertised by discovery to package, validate, submit and track the exact project. Create a wallet-bound key in the [API-key manager](https://programmable.market/developers/api-keys). Keep `PROGRAMMABLE_API_KEY` in a secret store or environment variable.
+Start with the [Custom Launch quickstart](docs/public/developers/custom-launch-quickstart.md) and choose your network and contract layout. The [CLI installation guide](public/developers/custom-launch-api-v1.md#install-the-public-cli) has the macOS, Linux and [Windows PowerShell](public/developers/custom-launch-api-v1.md#windows-powershell) commands to download the release and verify its checksum and GitHub attestation. Use the client advertised for your network to package, validate, submit and track the project.
+
+Create a wallet-bound key in the [API-key manager](https://programmable.market/developers/api-keys). Keep `PROGRAMMABLE_API_KEY` in a secret store or environment variable.
 
 API credentials grant scoped preparation and read access. The controller wallet reviews and signs the authorized transaction separately. Finality, source verification, indexing and trading support each have their own evidence. An unchanged retry preserves the original request bytes and idempotency key.
 
