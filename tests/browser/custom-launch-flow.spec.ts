@@ -80,6 +80,38 @@ test("wallet history polls and paginates only the selected chain", async ({ page
   await expect(more).toHaveCount(0);
 });
 
+for (const action of ["view all launches", "choose a different chain"] as const) {
+  test(`a missing launch link lets its owner ${action}`, async ({ page }) => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    await page.goto(`${origin}?scenario=workspace-pagination&launchId=${id}&chainId=8453&start=custom`);
+    const workspace = page.getByRole("region", { name: "Your launches" });
+    await expect(workspace.getByRole("alert")).toBeVisible();
+    const expectedDetails = [{ source: "8453", id }];
+    if (action === "view all launches") {
+      await workspace.getByRole("button", { name: "Try again" }).click({ timeout: 3000 });
+      expectedDetails.push({ source: "8453", id });
+      await expect.poll(() => page.evaluate(() => window.__customLaunchFixture.historyDetails)).toEqual(expectedDetails);
+      await workspace.getByRole("button", { name: "View all launches", exact: true }).click();
+      await expect(workspace.getByRole("status")).toHaveText("4 launches");
+    } else {
+      await workspace.getByRole("combobox", { name: "Chain" }).selectOption("999");
+      await expect(workspace.getByRole("status")).toHaveText("1 launch");
+    }
+    await expect(workspace.getByRole("button", { name: /Custom launch HyperEVM/ })).toBeVisible();
+    await expect(workspace.getByRole("alert")).toHaveCount(0);
+    await expect(page).toHaveURL(`${origin}/?scenario=workspace-pagination&view=history`);
+    expect(await page.evaluate(() => window.__customLaunchFixture.historyReads.map(read => read.source))).toEqual(
+      action === "view all launches" ? ["combined", "8453", "999", "99901", "custom_launch_plan_v1", "multi_role_v2"] : ["999"]);
+    expect(await page.evaluate(() => window.__customLaunchFixture.historyDetails)).toEqual(expectedDetails);
+    await workspace.getByRole("button", { name: /Custom launch HyperEVM/ }).click();
+    await expect(page.getByRole("button", { name: "All launches", exact: false })).toBeVisible();
+    const savedUrl = new URL(page.url());
+    expect(savedUrl.searchParams.get("launchId")).toBe("80000000-0000-4000-8000-000000000999");
+    expect(savedUrl.searchParams.get("chainId")).toBe("999");
+    expect(await page.evaluate(() => [window.__customLaunchFixture.startCalls, window.__customLaunchFixture.sends()])).toEqual([0, 0]);
+  });
+}
+
 for (const [chainId, name] of [["8453", "Base"], ["999", "HyperEVM"], ["99901", "Elysium"]]) {
   test(`owned ${name} launches remain visible in the workspace and direct links`, async ({ page }) => {
     await page.goto(origin + "?scenario=workspace-history");

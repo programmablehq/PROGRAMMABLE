@@ -32,12 +32,16 @@ export function DeveloperLaunchWorkspace(props: Props) {
   const [loading, setLoading] = useState(true), [error, setError] = useState("");
   const [chain, setChain] = useState<HistoryChain>("all"), [refresh, setRefresh] = useState(0);
   const selectedSources = sourcesByChain[chain];
+  const [dismissedLaunchId, setDismissedLaunchId] = useState<string | null>(null);
+  const linkedLaunchId = props.initialLaunchId === dismissedLaunchId ? null : props.initialLaunchId;
+  const linkedChain = linkedLaunchId ? props.initialLaunchChainId ?? "1" : null;
+  const historySources = linkedChain ? sourcesByChain[linkedChain] : selectedSources;
   const [cursors, setCursors] = useState<HistoryCursors>({});
   const firstPageCursors = useRef<HistoryCursors>({});
   const [failedImages, setFailedImages] = useState<string[]>([]);
   const tokens = useRef({ access: props.getAccessToken, identity: props.getIdentityToken });
   useEffect(() => { tokens.current = { access: props.getAccessToken, identity: props.getIdentityToken }; }, [props.getAccessToken, props.getIdentityToken]);
-  const cooldown = useRef(0), inFlight = useRef<AbortController | null>(null), deepLinkDone = useRef(false);
+  const cooldown = useRef(0), inFlight = useRef<AbortController | null>(null);
   const read = useCallback(async (source: HistorySource, headers: Headers, signal: AbortSignal, cursor?: string | null, id?: string | null) => {
     const legacy = source !== "custom_launch_plan_v1" && source !== "multi_role_v2";
     const query = new URLSearchParams({ walletAddress: props.account });
@@ -86,8 +90,7 @@ export function DeveloperLaunchWorkspace(props: Props) {
       if (!access) throw new Error("401 Wallet session expired");
       const headers = new Headers({ Accept: "application/json", Authorization: `Bearer ${access}` });
       if (identity) headers.set("X-Privy-Identity-Token", identity);
-      const id = !deepLinkDone.current ? props.initialLaunchId : null;
-      const historySources = id ? sourcesByChain[props.initialLaunchChainId ?? "1"] : selectedSources;
+      const id = linkedLaunchId;
       const requestedSources = more ? historySources.filter(source => more[source]) : historySources;
       const failures: string[] = [];
       for (const source of requestedSources) {
@@ -105,7 +108,6 @@ export function DeveloperLaunchWorkspace(props: Props) {
           }
           const match = id && page.items.find(item => item.id === id);
           if (match) {
-            deepLinkDone.current = true;
             setSelected({ ...match, historicalDetail: page.historicalDetail });
             setError("");
             return;
@@ -116,14 +118,15 @@ export function DeveloperLaunchWorkspace(props: Props) {
           if (!id) setError(failures.join("; "));
         }
       }
-      setError(id && !failures.length ? "404 This launch was not found for the connected wallet" : failures.join("; "));
+      setError(id && !failures.length ? "HTTP 404 LAUNCH_NOT_FOUND" : failures.join("; "));
     } catch (caught) { if (!signal.aborted) setError(caught instanceof Error ? caught.message : "API_UNAVAILABLE"); }
     finally { if (inFlight.current === controller) inFlight.current = null; if (!signal.aborted) setLoading(false); }
-  }, [read, props.initialLaunchId, props.initialLaunchChainId, selectedSources]);
+  }, [read, linkedLaunchId, historySources]);
   useEffect(() => {
+    if (selected) return;
     void load();
     return () => inFlight.current?.abort();
-  }, [load, refresh]);
+  }, [load, refresh, selected]);
   // The refresh reads one source at a time. Each read keeps its own bounded deadline.
   useLaunchStatusPolling(props.account, !loading && !selected, signal => load(signal), 20_000, false, sources.length * launchHistoryRefreshTimeoutMs);
   function beginHistoryRead() {
@@ -134,6 +137,7 @@ export function DeveloperLaunchWorkspace(props: Props) {
   }
   function retry() { if (beginHistoryRead()) setRefresh(value => value + 1); }
   function changeChain(next: HistoryChain) {
+    if (linkedLaunchId) leaveLaunchLink();
     beginHistoryRead();
     setChain(next);
   }
@@ -141,17 +145,22 @@ export function DeveloperLaunchWorkspace(props: Props) {
     if (beginHistoryRead()) void load(undefined, cursors);
   }
   function open(item: LaunchOverviewItem) {
-    deepLinkDone.current = true; setSelected(item); const url = new URL(window.location.href); url.searchParams.set("launchId", item.id); url.searchParams.set("chainId", item.chainId);
+    inFlight.current?.abort();
+    setSelected(item); const url = new URL(window.location.href); url.searchParams.set("launchId", item.id); url.searchParams.set("chainId", item.chainId);
     window.history.replaceState(null, "", url); document.getElementById("launch-workspace")?.focus();
   }
-  function showLaunchList() {
+  function leaveLaunchLink() {
+    inFlight.current?.abort();
+    setDismissedLaunchId(props.initialLaunchId ?? null);
     const url = new URL(window.location.href);
     url.searchParams.set("view", "history");
     url.searchParams.delete("launchId");
     url.searchParams.delete("chainId");
     url.searchParams.delete("start");
-    deepLinkDone.current = true;
     window.history.replaceState(null, "", url);
+  }
+  function showLaunchList() {
+    leaveLaunchLink();
     setSelected(null);
     retry();
   }
@@ -165,7 +174,10 @@ export function DeveloperLaunchWorkspace(props: Props) {
   return <section className={styles.workspace} id="launch-workspace" tabIndex={-1} aria-label="Your launches">
     <div className={styles.toolbar}><label>Chain <select value={chain} onChange={event => changeChain(event.target.value as HistoryChain)}><option value="all">All chains</option><option value="1">Ethereum</option><option value="4663">Robinhood</option><option value="8453">Base</option><option value="999">HyperEVM</option><option value="99901">Elysium</option></select></label>
       <button type="button" className={shared.secondaryButton} onClick={retry} disabled={loading}>Refresh launches</button></div>
-    {error ? <DeveloperIssue message={error} retry={retry} connect={props.openWallet} chainId={props.initialLaunchChainId ?? undefined} /> : null}
+    {error ? <>
+      <DeveloperIssue message={error} retry={retry} connect={props.openWallet} chainId={linkedChain ?? (chain === "all" ? undefined : chain)} />
+      {linkedLaunchId ? <button type="button" className={shared.textLink} onClick={showLaunchList}>View all launches</button> : null}
+    </> : null}
     <p role="status">{loading ? "Loading your launches…" : visible.length ? `${visible.length} ${visible.length === 1 ? "launch" : "launches"}` : error ? "Some launches could not be loaded. Your saved requests are kept." : "No launch requests for this wallet and chain. Check your launch wallet and chain filter, then refresh."}</p>
     <ul className={styles.list}>{visible.map(item => <li key={`${item.source}:${item.id}`}><button type="button" className={styles.card} onClick={() => open(item)}>
       <span className={styles.image}>{item.image && !failedImages.includes(item.image) ? <NextImage src={item.image} alt="" width={48} height={48} unoptimized referrerPolicy="no-referrer" onError={() => setFailedImages(current => [...current, item.image!])} /> : (item.symbol || item.name).slice(0, 2)}</span>
