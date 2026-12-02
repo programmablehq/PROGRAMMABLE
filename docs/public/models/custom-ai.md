@@ -94,6 +94,8 @@ For a saved product with bound contract actions, open **Deployed contracts** to 
 
 The [Custom AI catalog](https://programmable.market/api/custom-ai/tokens) provides finalized launch records and its indexing status. Chat, draft and wallet-operation APIs require an authenticated website account; a Custom Launch API key does not replace that session.
 
+If your coin is missing from Explore, open the saved launch and check its original wallet transaction on the selected network. Keep the token address and network together so you can identify the same coin when it appears. In the Custom AI catalog, `syncing` means indexing is still in progress. `stale` means at least one catalog source has gone more than ten minutes without an update. When present, `updatedAt` gives the oldest recorded source update. A finalized coin can take time to appear while indexing catches up.
+
 ### Working in the chat
 
 You can upload a coin image from the message box, paste or drop an image, or choose **Attach image → Use image** for a direct public HTTPS image link. A short message such as `Use this image: https://example.org/coin.png` updates only the image. The previous image stays in place if a replacement cannot be saved.
