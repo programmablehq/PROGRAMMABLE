@@ -40,7 +40,7 @@ describe("launch review requests behind the website tunnel", () => {
       bffAssertionKeyV2: "b".repeat(43),
       fetchBackend,
     });
-    const tunneledRequest = (origin: string) => new Request(`http://127.0.0.1:4131${path}`, {
+    const tunneledRequest = (origin: string) => new Request(`http://localhost:4134${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Origin: origin },
       body: "{}",
