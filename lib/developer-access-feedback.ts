@@ -8,6 +8,9 @@ export function safeDeveloperDetails(message: string, chainId?: string) {
     requestId && !requestId.startsWith("pm_live_") ? `Request ID: ${requestId}` : null, code ? `Code: ${code}` : null, httpStatus ? `HTTP: ${httpStatus}` : null].filter(Boolean).join("\n");
 }
 export function developerRecovery(message: string) {
+  if (/\b404 LAUNCH_NOT_FOUND\b/u.test(message)) return {
+    owner: "Your action", title: "Launch not found for this wallet", action: "Try again",
+    description: "Check the controller wallet and chain from your submission, then retry the link or open your saved launches.", kind: "retry" as const };
   if (/\bAPI_CONNECTION_(?:UNAVAILABLE|INVALID)\b/u.test(message)) return {
     owner: "Programmable", title: "Could not check launch availability", action: "Try again",
     description: "Try again shortly to refresh the status for this chain.", kind: "retry" as const };

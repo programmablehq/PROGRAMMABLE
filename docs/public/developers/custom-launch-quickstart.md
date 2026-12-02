@@ -63,6 +63,14 @@ The approved artwork and links are kept with the exact chain and launch identity
 
 Ethereum and Robinhood launch pages show **Review → Launch → Complete**. Use **Copy launch link** to return to the same request. Contract details, findings and review messages remain under **Details and review**.
 
+### Find a saved launch
+
+If your launch link cannot find the request, open [Your launches](https://programmable.market/developers/api-keys?view=history) with the wallet that submitted it. Select the original chain and open the saved entry. Keep the original launch ID and any transaction hash from your wallet.
+
+If the website is unavailable, check a CLI submission with the [status command for your network](#submit-with-the-launch-cli). For a Robinhood Custom Launch Plan, send a `GET` to its original `resumeUrl` on `api.programmable.market` with your `custom-launch:read` API key and the header `Programmable-Launch-Response-Version: 1.2`.
+
+### Review and signing
+
 While `manualReview.state` is `pending`, `manualReview.reviewDueAt` gives the 24-hour review target. If that time passes, keep the original launch ID. The application stays open. After approval, use `manualReview.expiresAt` for the wallet signing deadline. [Review timing and recovery](https://github.com/programmablehq/PROGRAMMABLE/blob/production/public/developers/custom-launch-recovery-v1.md#approval-windows)
 
 Automatic preparation requires the submitting wallet to be connected and signed in on the open launch page. It does not sign or broadcast. Temporary preparation failures retry up to three times, honoring the server's `Retry-After`; authentication, approval and validation failures need the indicated action. The 24-hour window still starts at manual approval.

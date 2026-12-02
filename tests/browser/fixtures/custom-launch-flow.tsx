@@ -43,6 +43,7 @@ const control = {
   mode, indexed: false, proofCalls: 0, startCalls: 0, navigated: "", requests: [] as { method: string; params: readonly unknown[] }[],
   mined: false, legacyReads: 0, legacyRecovered: false,
   historyReads: [] as { source: string; cursor: string | null }[],
+  historyDetails: [] as { source: string; id: string }[],
   discoverMined: () => { control.mined = true; document.dispatchEvent(new Event("visibilitychange")); },
   sends: () => Number(localStorage.getItem("fixture:launch-sends") ?? 0),
   finalize: () => {
@@ -126,6 +127,11 @@ window.fetch = async (input, init) => {
         init?.signal?.throwIfAborted();
       }
       const launchId = `80000000-0000-4000-8000-${chainId.padStart(12, "0")}`;
+      if (url.pathname !== "/api/developer/custom-launches") {
+        const id = url.pathname.slice("/api/developer/custom-launches/".length);
+        control.historyDetails.push({ source, id });
+        if (id !== launchId) return Response.json({ error: { code: "NOT_FOUND" } }, { status: 404 });
+      }
       const resource = { schemaVersion: "programmable.custom-launch.v3", routeId: "custom-launch:create:v3", chainId,
         launchId, requestId: launchId, ownerWallet: controller, onchainLaunchId: null,
         status: mode === "renewed-permit" ? control.legacyRecovered ? "received" : "failed" : "pending_review",
