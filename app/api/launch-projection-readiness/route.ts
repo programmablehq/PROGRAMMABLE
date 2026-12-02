@@ -13,7 +13,10 @@ export async function GET(request: Request) {
     headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" } });
   const commit = process.env.VERCEL_GIT_COMMIT_SHA;
   const host = process.env.VERCEL_URL;
-  const deploymentUrl = host && /^[a-z0-9][a-z0-9.-]*\.vercel\.app$/i.test(host) ? `https://${host}` : null;
+  const selfHostedUrl = process.env.PROGRAMMABLE_WEBSITE_DEPLOYMENT_URL;
+  const deploymentUrl = host && /^[a-z0-9][a-z0-9.-]*\.vercel\.app$/i.test(host)
+    ? `https://${host}`
+    : selfHostedUrl === "https://programmable.market" ? selfHostedUrl : null;
   const base = { schemaVersion: "programmable.website-launch-projection-readiness.v1", generatedAt: new Date().toISOString(),
     commit: commit && /^[0-9a-f]{40}$/.test(commit) ? commit : null, deploymentUrl,
     recognizedSources: ["router_v1", "multi_role_v2", "custom_launch_plan_v1"] };

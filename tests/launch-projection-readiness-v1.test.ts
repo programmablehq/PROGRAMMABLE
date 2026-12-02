@@ -21,6 +21,28 @@ describe("installed website projection consumer evidence", () => {
     const response = await GET(new Request("https://programmable.market/api/launch-projection-readiness"));
     expect(response.status).toBe(503); expect(await response.text()).not.toContain("provider secret");
   });
+  it("uses the configured canonical website for a self-hosted deployment", async () => {
+    vi.stubEnv("VERCEL_GIT_COMMIT_SHA", "a".repeat(40));
+    vi.stubEnv("VERCEL_URL", undefined);
+    mocks.setup.mockResolvedValue({ manifestDigest: `sha256:${"b".repeat(64)}` });
+    mocks.read.mockResolvedValue({ snapshot: { launchProjections: {
+      sourceUrl: LAUNCH_PROJECTION_FEED_V1, updatedAt: "2026-12-02T19:55:00.000Z", nextCursor: null, items: [],
+    } } });
+    const request = new Request("http://localhost:4131/api/launch-projection-readiness", {
+      headers: { "X-Forwarded-Host": "unrelated.example" },
+    });
+    vi.stubEnv("PROGRAMMABLE_WEBSITE_DEPLOYMENT_URL", "https://programmable.market");
+    const installed = await GET(request);
+    expect(installed.status).toBe(200);
+    expect(await installed.json()).toMatchObject({
+      consumerState: "installed", deploymentUrl: "https://programmable.market", commit: "a".repeat(40),
+    });
+
+    vi.stubEnv("PROGRAMMABLE_WEBSITE_DEPLOYMENT_URL", "https://unrelated.example");
+    const unavailable = await GET(request);
+    expect(unavailable.status).toBe(503);
+    expect(await unavailable.json()).toMatchObject({ consumerState: "unavailable", deploymentUrl: null });
+  });
   it("rejects operator overrides before reading sources", async () => {
     expect((await GET(new Request("https://programmable.market/api/launch-projection-readiness?manifestDigest=override"))).status).toBe(400);
     expect(mocks.setup).not.toHaveBeenCalled(); expect(mocks.source).not.toHaveBeenCalled();
