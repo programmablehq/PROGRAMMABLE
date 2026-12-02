@@ -21,7 +21,6 @@ describe("landing page contract", () => {
     expect(explorePage).not.toContain("cookies()");
     expect(navigation).toContain('{ href: "/explore", label: "Explore" }');
     expect(navigation).toContain('href="/"');
-    expect(homePage).toContain('"Launch a coin, choose its modules');
     expect(homePage).toContain("description: pageDescription");
     expect(homePage).toContain("openGraph:");
     expect(homePage).toContain("twitter:");

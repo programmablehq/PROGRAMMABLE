@@ -502,8 +502,8 @@ export function ProfileProjects({
       ) : visibleProjects.length === 0 ? (
         <div className={styles.empty}>
           <p>Your finalized launches will appear here.</p>
-          <Link className={styles.refresh} href="/launch">
-            Launch a token
+          <Link className={styles.refresh} href="/developers/api-keys" prefetch={false}>
+            Get API access
           </Link>
         </div>
       ) : (

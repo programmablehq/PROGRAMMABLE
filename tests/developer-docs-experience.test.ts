@@ -33,7 +33,7 @@ describe("Developer documentation experience", () => {
     expect(docsIndex).toContain('currentPath="/docs"');
     expect(docsIndex).toContain('title="Programmable"');
     expect(docsIndex).not.toContain("redirect(");
-    expect(siteNavigation).toContain('href: "/docs"');
+    expect(siteNavigation).toContain("href: DOCUMENTATION.quickstart");
     expect(developerPage).toContain('title="Integrate Programmable launches"');
     expect(developerPage).toContain(
       'alternates: { canonical: "/docs/developers" }',

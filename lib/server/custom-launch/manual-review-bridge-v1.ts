@@ -9,6 +9,7 @@ import { createPrivyWalletPrincipalAuthenticatorV1, WalletPrincipalAuthenticatio
 import { createWalletAdminBffAssertionV2, requireWalletAdminBffAssertionKeyV2 } from "./wallet-admin-bff-assertion-v2";
 import { rememberApprovedLaunchPresentation } from "../approved-launch-presentation";
 import { REVIEW_DECISION_BACKEND_TIMEOUT_MS } from "@/lib/custom-launch-review-timeouts";
+import { allowsLaunchReviewOrigin } from "./launch-review-origin";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 const headers = { "Content-Type": "application/json", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", Vary: "Authorization, X-Privy-Identity-Token" };
@@ -41,7 +42,7 @@ export function createManualReviewBridgeV1(input: {
     try {
       if (!["GET", "POST"].includes(request.method)) throw new InputError(405, "METHOD_NOT_ALLOWED");
       const url = new URL(request.url);
-      if (request.headers.get("origin") && request.headers.get("origin") !== url.origin) throw new InputError(403, "ORIGIN_MISMATCH");
+      if (!allowsLaunchReviewOrigin(request, url)) throw new InputError(403, "ORIGIN_MISMATCH");
       if ([...url.searchParams.keys()].some(key => !["walletAddress", "reviewId"].includes(key))
         || url.searchParams.getAll("walletAddress").length !== 1 || url.searchParams.getAll("reviewId").length > 1) throw new InputError(400, "REVIEW_REQUEST_INVALID");
       const wallet = url.searchParams.get("walletAddress");

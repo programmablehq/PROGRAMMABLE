@@ -163,11 +163,10 @@ describe("Docs information architecture", () => {
       "https://programmable.market/docs/developers/custom-launch-quickstart/custom-launch",
       "https://programmable.market/docs/developers/custom-launch-quickstart/base-custom-launch",
       "https://programmable.market/docs/developers/custom-launch-quickstart/hyperevm-custom-launch",
-      "https://programmable.market/docs/launch/custom-ai",
       "https://programmable.market/docs/developers/indexing/foundation-indexing",
       "https://programmable.market/docs/developers/indexing/robinhood-terminal-indexer",
     ]));
-    expect(urls.some(url => url.includes("/developer-reference/") || url.includes("/docs/models/"))).toBe(false);
+    expect(urls.some(url => url.includes("/developer-reference/") || url.includes("/docs/models/") || url.includes("/docs/launch/"))).toBe(false);
     expect(new Set(urls).size).toBe(urls.length);
   });
 

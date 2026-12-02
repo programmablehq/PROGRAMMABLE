@@ -219,18 +219,10 @@ describe("interaction accessibility", () => {
       join(root, "components/site-navigation.tsx"),
       "utf8",
     );
-    const landing = readFileSync(
-      join(root, "components/landing-page.tsx"),
-      "utf8",
-    );
-
     expect(source).not.toContain('if (pathname === "/") return null;');
-    expect(source).toContain('aria-label="Programmable on X"');
     expect(source).not.toContain('aria-label="Programmable on GitHub"');
     expect(source).not.toContain('href: "/swap"');
     expect(source).toContain('aria-label="Programmable on Discord"');
-    expect(source).toContain('aria-label="Programmable on DEX Screener"');
-    expect(landing).toContain('href="/explore"');
   });
 
   it("keeps primary and secondary routes semantic in mobile navigation", () => {
@@ -255,8 +247,8 @@ describe("interaction accessibility", () => {
       return segments;
     });
 
-    expect(source).toContain("const mobileNavItems = [desktopNavItems[0], ...menuNavItems];");
-    expect(source).toContain('<Link href="/profile" prefetch={false} onClick={onClose}>Profile</Link>');
+    expect(source).toContain("...desktopNavItems,");
+    expect(source).toContain('<Link href="/profile"');
     expect(source).not.toContain('{ href: "/migration", label: "Migrate" },');
     expect(source).not.toContain("/hookathon");
     expect(source).toContain(

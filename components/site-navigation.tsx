@@ -10,34 +10,26 @@ import {
 } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import {
-  DiscordBrandIcon,
-  DuneBrandIcon,
-  XBrandIcon,
-} from "@/components/brand-icons";
+import { DiscordBrandIcon } from "@/components/brand-icons";
 import {
   NavigationCloseIcon,
   NavigationMenuIcon,
 } from "@/components/navigation-icons";
 import { useWallet } from "@/components/wallet-provider";
 import { AdminDashboardLink } from "@/components/admin-dashboard-link";
+import { DOCUMENTATION } from "@/lib/documentation";
 import styles from "@/components/site-navigation.module.css";
 
 const desktopNavItems = [
   { href: "/explore", label: "Explore" },
-  { href: "/launch", label: "Launch a token", activePath: "/launch" },
-];
-
-const menuNavItems = [
-  { href: "/launch/custom-ai", label: "AI Chat" },
   { href: "/developers/api-keys", label: "API keys" },
-  { href: "/docs", label: "Docs" },
-  { href: "/analytics", label: "Analytics" },
 ];
 
-const mobileNavItems = [desktopNavItems[0], ...menuNavItems];
+const mobileNavItems = [
+  ...desktopNavItems,
+  { href: DOCUMENTATION.quickstart, label: "API docs", activePath: "/docs" },
+];
 
 function warmNavigationRoute(
   router: ReturnType<typeof useRouter>,
@@ -56,40 +48,6 @@ function HeaderSocialLinks({ mobile = false }: { mobile?: boolean }) {
       role="group"
       aria-label="Programmable social links"
     >
-      <a
-        className="header-social-link"
-        href="https://x.com/ProgrammableHQ"
-        target="_blank"
-        rel="noreferrer"
-        aria-label="Programmable on X"
-      >
-        <XBrandIcon />
-      </a>
-      <a
-        className="header-social-link"
-        href="https://dexscreener.com/robinhood/0x3df16f271060e4941c0386047def159f42e629dc0455db623c5b363eeacbcc1d"
-        target="_blank"
-        rel="noreferrer"
-        aria-label="Programmable on DEX Screener"
-      >
-        <Image
-          className="header-social-logo"
-          src="/brand/platforms/dexscreener-mark-warm-ivory-v1.png"
-          alt=""
-          width={256}
-          height={256}
-          sizes="22px"
-        />
-      </a>
-      <a
-        className="header-social-link"
-        href="https://dune.com/programmablehq/analytics"
-        target="_blank"
-        rel="noreferrer"
-        aria-label="Programmable analytics on Dune"
-      >
-        <DuneBrandIcon />
-      </a>
       <a
         className="header-social-link"
         href="https://discord.com/invite/programmable"
@@ -201,15 +159,9 @@ function HeaderWalletActions({ open, triggerRef, onClose }: Readonly<{
   </div>;
 }
 
-function isCurrent(pathname: string, item: (typeof desktopNavItems)[number]) {
-  const activePath = "activePath" in item ? item.activePath : item.href;
+function isCurrent(pathname: string, item: Readonly<{ href: string; activePath?: string }>) {
+  const activePath = item.activePath ?? item.href;
 
-  if (activePath === "/explore") {
-    return pathname === "/explore" || pathname.startsWith("/explore/");
-  }
-  if (activePath === "/docs") {
-    return pathname === "/docs" || pathname.startsWith("/docs/");
-  }
   return pathname === activePath || pathname.startsWith(`${activePath}/`);
 }
 
@@ -302,7 +254,6 @@ export function SiteHeader() {
     <header
       ref={headerRef}
       className={`site-header ${styles.siteHeader}`}
-      data-custom-ai={pathname === "/launch/custom-ai" ? "true" : undefined}
       data-navigation-input={navigationInput}
       onBlur={closeOnFocusLeave}
       onPointerDownCapture={() => setNavigationInput("pointer")}
@@ -331,29 +282,17 @@ export function SiteHeader() {
               priority
             />
           </Link>
-          {pathname === "/launch/custom-ai" && (
-            <Link className={styles.backToLaunch} href="/launch">
-              <ArrowLeft size={16} strokeWidth={1.5} aria-hidden="true" />
-              <span>Launch</span>
-            </Link>
-          )}
         </div>
 
-        {pathname === "/launch/custom-ai" ? (
-          <h1 className={styles.pageTitle}>AI Chat</h1>
-        ) : (
-          <>
-            <DesktopNavigation />
-            <Link
-              className={styles.mobileLaunch}
-              href="/launch"
-              prefetch={false}
-              aria-current={pathname.startsWith("/launch") ? "page" : undefined}
-            >
-              Launch a token
-            </Link>
-          </>
-        )}
+        <DesktopNavigation />
+        <Link
+          className={styles.mobileLaunch}
+          href="/developers/api-keys"
+          prefetch={false}
+          aria-current={pathname === "/developers/api-keys" ? "page" : undefined}
+        >
+          API keys
+        </Link>
 
         <div className={`header-actions ${styles.headerActions}`}>
           <button
@@ -427,12 +366,7 @@ export function MobileNavigation({
   return (
     <nav className="mobile-nav" aria-label="Menu navigation">
       {mobileNavItems.map((item) => {
-        const current = isCurrent(pathname, item) &&
-          !(item.href === "/launch" && pathname.startsWith("/launch/modules"));
-        if (item.href === "/docs") {
-          return <a key={item.href} href={item.href} tabIndex={open ? undefined : -1}
-            onClick={onNavigate}><span>{item.label}</span></a>;
-        }
+        const current = isCurrent(pathname, item);
         return (
           <Link
             key={item.href}

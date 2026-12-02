@@ -23,6 +23,36 @@ function request(body: unknown) { return new Request(`https://programmable.marke
 }); }
 const decision = { reviewId: review.reviewId, subjectHash: review.subjectHash, revision: 1, decision: "approve", reason: "Reviewed" };
 
+describe("launch review requests behind the website tunnel", () => {
+  it.each([
+    [`/api/admin/custom-launch-reviews?walletAddress=${WEBSITE_ADMIN_WALLET}`, createManualReviewBridgeV1, 403],
+    ["/api/custom-launch-reviews/feedback", createManualReviewFeedbackBridgeV4, 400],
+    ["/api/custom-launch-reviews/start", createManualReviewStartBridgeV1, 400],
+  ] as const)("checks the public origin and wallet session on %s", async (path, createBridge, blockedStatus) => {
+    const authenticate = vi.fn(async () => {
+      throw new WalletPrincipalAuthenticationErrorV1(401, "session_required");
+    });
+    const fetchBackend = vi.fn<typeof fetch>();
+    const route = createBridge({
+      authenticator: { authenticate },
+      backendBaseUrl: "https://api.programmable.market",
+      websiteToken: "w".repeat(43),
+      bffAssertionKeyV2: "b".repeat(43),
+      fetchBackend,
+    });
+    const tunneledRequest = (origin: string) => new Request(`http://127.0.0.1:4131${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: origin },
+      body: "{}",
+    });
+
+    expect((await route(tunneledRequest("https://programmable.market"))).status).toBe(401);
+    expect((await route(tunneledRequest("https://unrelated.example"))).status).toBe(blockedStatus);
+    expect(authenticate).toHaveBeenCalledTimes(1);
+    expect(fetchBackend).not.toHaveBeenCalled();
+  });
+});
+
 describe("applicant review feedback", () => {
   it.each([
     [401, "session_required", "Sign in with the wallet that submitted this launch.", 'Bearer realm="Programmable"'],

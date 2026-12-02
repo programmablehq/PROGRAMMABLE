@@ -6,6 +6,7 @@ import { parseCustomLaunchReview } from "@/lib/custom-launch-review";
 import { tryParseViewChainId } from "@/lib/view-chain";
 import { createPrivyWalletPrincipalAuthenticatorV1, WalletPrincipalAuthenticationErrorV1, type WalletPrincipalAuthenticatorV1 } from "../creator-article/wallet-principal.server";
 import { createWalletAdminBffAssertionV2, requireWalletAdminBffAssertionKeyV2 } from "./wallet-admin-bff-assertion-v2";
+import { allowsLaunchReviewOrigin } from "./launch-review-origin";
 
 class StartInputError extends Error { constructor(readonly status: number) { super("Invalid launch request"); } }
 async function readBoundedBody(message: Request | Response, maximum: number) {
@@ -31,7 +32,7 @@ export function createManualReviewFeedbackBridgeV4(input: { authenticator: Walle
     const respond = (status: number, body: unknown) => Response.json(body, { status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", Vary: "Authorization, X-Privy-Identity-Token" } });
     try {
       const url = new URL(request.url);
-      if (request.method !== "POST" || url.search || request.headers.get("origin") && request.headers.get("origin") !== url.origin) return respond(400, { error: "Invalid review request." });
+      if (request.method !== "POST" || url.search || !allowsLaunchReviewOrigin(request, url)) return respond(400, { error: "Invalid review request." });
       const principal = await input.authenticator.authenticate(request);
       let value;
       try { value = JSON.parse(await readBoundedBody(request, 20000)); }
