@@ -5,13 +5,12 @@ import addFormats from "ajv-formats";
 import { createPublicClient, decodeEventLog, erc20Abi, http, keccak256, toHex, zeroAddress,
   type Abi, type Address, type Hex } from "viem";
 import type { RobinhoodLaunch } from "@/lib/robinhood-launches";
+import { ROBINHOOD_PINAX_RPC_URL } from "@/lib/chains";
 import { IndexBlockIncomplete, IndexRangeTooWide, type IndexSource } from "./sync";
 import { verifyLaunchStampWithViem } from "./verify-launch-stamp";
+import { readRouterDeveloperDocument } from "./developer-documents";
 
 const DISCOVERY = "https://developers.programmable.family/.well-known/programmable.json";
-// The read endpoint used by the Developer integration example supports the
-// finalized historical reads needed here. Operators may supply their own RPC.
-const DEFAULT_RPC = "https://rpc-robinhood.blockmachine.io";
 const same = (a: unknown, b: unknown) => typeof a === "string" && typeof b === "string" && a.toLowerCase() === b.toLowerCase();
 const requireMatch = (condition: unknown) => { if (!condition) throw new Error("Robinhood stamp verification failed"); };
 const asObject = (value: unknown): Record<string, unknown> => {
@@ -34,7 +33,7 @@ const blockNumber = (value: unknown) => {
 async function developerText(value: unknown) {
   const url = new URL(String(value));
   requireMatch(url.origin === "https://developers.programmable.family" && !url.username && !url.password);
-  const response = await fetch(url, { signal: AbortSignal.timeout(8_000), redirect: "error", cache: "no-store" });
+  const response = await readRouterDeveloperDocument(url, { signal: AbortSignal.timeout(8_000) });
   if (!response.ok) throw new Error("Developer discovery unavailable");
   const text = await response.text();
   if (Buffer.byteLength(text) > 1_000_000) throw new Error("Developer response too large");
@@ -59,7 +58,7 @@ async function validateManifest(manifest: Record<string, unknown>) {
   requireMatch((await schemaValidator)(manifest));
 }
 
-export async function robinhoodSource(rpcUrl = process.env.ROBINHOOD_RPC_URL?.trim() || DEFAULT_RPC, signal?: AbortSignal): Promise<IndexSource> {
+export async function robinhoodSource(rpcUrl = process.env.ROBINHOOD_RPC_URL?.trim() || ROBINHOOD_PINAX_RPC_URL, signal?: AbortSignal): Promise<IndexSource> {
   signal?.throwIfAborted();
   const url = new URL(rpcUrl);
   requireMatch(url.protocol === "https:" && !url.username && !url.password);
@@ -96,7 +95,7 @@ export async function robinhoodSource(rpcUrl = process.env.ROBINHOOD_RPC_URL?.tr
   requireMatch(final.number >= startBlock && final.hash);
   // Validate the canonical Router and its published getter/event descriptors once
   // per pass. Each launch below then uses those bound getters at this same block.
-  const root = await verifyLaunchStampWithViem({ chainId: 4663, rpcUrl, rpcFetch,
+  const root = await verifyLaunchStampWithViem({ chainId: 4663, rpcUrl, rpcFetch, documentFetch: readRouterDeveloperDocument,
     query: { kind: "token", address: zeroAddress }, block: final.number });
   requireMatch(root.state === "not-stamped" && "router" in root && same(root.router, routerAddress)
     && "blockHash" in root && same(root.blockHash, final.hash));
