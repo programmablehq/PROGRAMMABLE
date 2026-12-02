@@ -156,4 +156,6 @@ V3 `prepared` means the artifact exists but there is no wallet transaction to si
 | `429` or explicitly retryable `503` | Honor `Retry-After` and preserve the original request bytes. |
 | Expired permit | Check the existing request and transaction before preparing a replacement. |
 
-For support, provide the public error code, HTTP status, UTC time and `error.requestId`. Include the launch ID when one exists. Never send an API key or wallet secret.
+For support, include the request path, UTC time and HTTP status when available. For a JSON error, copy `error.requestId` or the `X-Request-Id` response header and include the error code. For an empty HTTP `503`, copy the `Fly-Request-Id` response header when present.
+
+Include the existing launch ID if you have it. Keep the original request bytes and idempotency key for recovery. Never send an API key or wallet secret.
