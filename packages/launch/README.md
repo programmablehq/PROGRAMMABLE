@@ -329,10 +329,16 @@ fields do not give the CLI signer or broadcaster authority, and an expired hando
 
 ```sh
 programmable-launch submit launch.json --config programmable-launch.config.json
+programmable-launch status REQUEST_UUID
+```
+
+On Ethereum, read `resource.manualReview` for the submitted ID. If the API returns `Programmable-Next-Action: start_launch`, the controller starts the approved launch when ready. Then watch for the wallet handoff. [Ethereum review and start guide](https://github.com/programmablehq/PROGRAMMABLE/blob/production/public/developers/custom-launch-recovery-v1.md#checking-an-ethereum-review-from-the-cli)
+
+```sh
 programmable-launch status REQUEST_UUID --watch --until authorized
 ```
 
-For `eip-3009-receive-with-authorization`, the first status command can stop at
+For `eip-3009-receive-with-authorization`, the authorization watch can stop at
 `awaiting_funding_authorization`. The controller signs that exact funding authorization in the website wallet flow,
 never in the CLI, then runs the same status command again. At `authorized`, the controller separately reviews and
 broadcasts the exact Router transaction from the website. The agent can then track finality:

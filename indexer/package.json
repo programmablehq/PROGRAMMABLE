@@ -41,9 +41,12 @@
       "express": "4.22.2",
       "react-dom": "19.2.5",
       "viem": "2.55.10",
-      "fast-uri": "3.1.7",
+      "fast-copy@4": "4.1.0",
+      "fast-uri": "3.1.9",
       "proxy-addr": "2.0.8",
-      "source-map-js": "1.2.2"
+      "qs@6": "6.16.1",
+      "source-map-js": "1.2.2",
+      "ws@8": "8.23.0"
     }
   }
 }
