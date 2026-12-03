@@ -54,6 +54,7 @@ export type Launch = LaunchPresentationSource & {
 
 type LaunchResponse = {
   account?: string;
+  minimumMarketCapUsd?: number;
   chainId?: ViewChainId;
   scope?: "all";
   status: "ready" | "syncing" | "stale" | "partial" | "unavailable";
@@ -517,6 +518,7 @@ function IndexedLaunchList({ embedded, enabled, chainId, profile, entry }: { emb
       : displayedData?.status === "syncing"
         ? "Checking for new launches."
         : updatingSearch ? "Searching…" : "";
+  const marketCapFloor = displayedData?.status === "ready" ? displayedData.minimumMarketCapUsd : undefined;
   const emptyTitle = loading
     ? `Loading ${chainName} launches`
     : failed || displayedData?.status === "unavailable"
@@ -527,7 +529,7 @@ function IndexedLaunchList({ embedded, enabled, chainId, profile, entry }: { emb
         ? "Launches are temporarily unavailable"
       : displayedData?.status === "syncing"
         ? `Checking ${chainName} launches`
-        : snapshot?.request.q || hasFilters ? "No matching launches" : "No launches yet";
+        : snapshot?.request.q || hasFilters || marketCapFloor ? "No matching launches" : "No launches yet";
 
   return (
     <div ref={listRef} className={`${styles.page} ${profile ? styles.profilePage : "page-width"}`}>
@@ -665,7 +667,9 @@ function IndexedLaunchList({ embedded, enabled, chainId, profile, entry }: { emb
         ) : (
           <div className={styles.empty} id={listId} aria-busy={loading}>
             <StateHeading>{emptyTitle}</StateHeading>
-            <p>{loading || displayedData?.status === "syncing" ? "Indexed launches will appear here." : !failed && (snapshot?.request.q || hasFilters) && displayedData?.status !== "unavailable" ? "Try another search or change the filters." : failed || displayedData?.status === "unavailable" || displayedData?.status === "stale" || displayedData?.status === "partial" ? "Try again shortly." : `New ${chainName} launches appear after indexing.`}</p>
+            <p>{loading || displayedData?.status === "syncing" ? "Indexed launches will appear here."
+              : !failed && marketCapFloor ? `Explore hides coins valued below $${marketCapFloor.toLocaleString("en-US")}.`
+              : !failed && (snapshot?.request.q || hasFilters) && displayedData?.status !== "unavailable" ? "Try another search or change the filters." : failed || displayedData?.status === "unavailable" || displayedData?.status === "stale" || displayedData?.status === "partial" ? "Try again shortly." : `New ${chainName} launches appear after indexing.`}</p>
             {!loading && snapshot?.request.q ? <button className={styles.textButton} type="button" onClick={clearSearch}>Clear search</button> : null}
             {!loading && hasFilters ? <button className={styles.textButton} type="button" onClick={() => applyFilters(defaultFilters)}>Clear filters</button> : null}
           </div>

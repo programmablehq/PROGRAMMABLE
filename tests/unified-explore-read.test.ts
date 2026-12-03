@@ -54,6 +54,26 @@ beforeEach(() => {
 });
 
 describe("Unified verified source adapter", () => {
+  it("applies the public cap floor before paging or pinning while keeping unpriced launches available", async () => {
+    const unpriced = `0x${"33".repeat(20)}`;
+    const lowFdv = `0x${"44".repeat(20)}`;
+    const internal = "0x25d42c29cfac0cf5332547592270db7b6aed94b2";
+    const owner = `0x${"77".repeat(20)}`;
+    const launches = [address, other, PINNED_ROBINHOOD_TOKEN, unpriced, lowFdv, internal]
+      .map(tokenAddress => ({ ...rh, tokenAddress, creator: owner }));
+    sources.rh.mockResolvedValue({ status: "ready", updatedAt: new Date().toISOString(), items: launches });
+    sources.rhMarkets.mockResolvedValue(new Map([
+      [address, market(40_000)], [other, market(39_999.99)], [PINNED_ROBINHOOD_TOKEN, market(10)],
+      [lowFdv, { ...market(10), marketCapUsd: null, fdvUsd: 39_999 }], [internal, market(90_000)],
+    ]));
+    const filters = { sort: "newest", chain: 4663, publicDiscovery: true } as const;
+    const result = await readUnifiedLaunches(1, "", filters, 6);
+    expect(result.items.map(row => row.tokenAddress)).toEqual([address, unpriced]);
+    expect(result.page).toMatchObject({ matchingItems: 2, totalItems: 2, totalPages: 1, hasMore: false });
+    expect((await readUnifiedLaunches(1, internal, { ...filters, matchesOnly: true })).items).toEqual([]);
+    expect((await readUnifiedLaunches(1, "", { sort: "newest", chain: 4663 }, 10, undefined, owner)).items).toHaveLength(6);
+  });
+
   it("prices only ranked search matches and the pin, including newly indexed AI launches", async () => {
     const pinned = { ...rh, tokenAddress: PINNED_ROBINHOOD_TOKEN };
     const matched = { ...eth, name: "Café" };
