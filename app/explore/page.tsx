@@ -17,6 +17,6 @@ export default async function ExplorePage({ searchParams }: {
 }) {
   const query = await searchParams;
   if (query.chain !== undefined && tryParseViewChainId(query.chain) === null) notFound();
-  const entry = readExploreSearchEntry(query.q, query.model);
+  const entry = readExploreSearchEntry(query.q, query.model, query.chain);
   return entry ? <UnifiedLaunchesView entry={entry} /> : <UnifiedLaunchesView />;
 }

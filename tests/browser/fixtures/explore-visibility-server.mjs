@@ -10,7 +10,7 @@ export async function createExploreVisibilityServer() {
     import './app/globals.css'; import './app/programmable-experience.css'; import './app/interface.css'; import './app/webde-final-ui.css'; import './app/surfaces.css';
     const standalone=new URLSearchParams(location.search).has('standalone');
     const params=new URLSearchParams(location.search);
-    const entry=readExploreSearchEntry(params.getAll('q'),params.getAll('model'));
+    const entry=readExploreSearchEntry(params.getAll('q'),params.getAll('model'),params.getAll('chain'));
     function ExploreRoute() {
       const [visible,setVisible]=useState(true);
       if(params.has('elysium-scope')) return <RobinhoodLaunchesView chainId={99901}/>;
