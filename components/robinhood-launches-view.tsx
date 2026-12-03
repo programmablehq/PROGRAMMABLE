@@ -250,16 +250,16 @@ export function RobinhoodLaunchesView({
 }
 
 export function UnifiedLaunchesView({ embedded = false, entry }: { embedded?: boolean; entry?: ExploreSearchEntry }) {
-  if (embedded) return <IndexedLaunchList key={entry && JSON.stringify([entry.mode, entry.q])} entry={entry} chainId="all" embedded enabled />;
+  if (embedded) return <IndexedLaunchList key={entry && JSON.stringify([entry.mode, entry.q, entry.chain])} entry={entry} chainId="all" embedded enabled />;
   return <StandaloneExplore entry={entry} />;
 }
 
 function StandaloneExplore({ entry }: { entry?: ExploreSearchEntry }) {
   const params = useSearchParams();
   // Back can restore the server tree for an earlier search alongside the edited URL.
-  const current = params ? readExploreSearchEntry(params.getAll("q"), params.getAll("model")) : entry;
+  const current = params ? readExploreSearchEntry(params.getAll("q"), params.getAll("model"), params.getAll("chain")) : entry;
   const restored = current ?? (entry ? { q: "", mode: "all" as const } : undefined);
-  return <IndexedLaunchList key={entry && JSON.stringify([entry.mode, entry.q])} entry={restored} chainId="all" embedded={false} enabled />;
+  return <IndexedLaunchList key={entry && JSON.stringify([entry.mode, entry.q, entry.chain])} entry={restored} chainId="all" embedded={false} enabled />;
 }
 
 type ProfileListOptions = {
@@ -319,13 +319,18 @@ function IndexedLaunchList({ embedded, enabled, chainId, profile, entry }: { emb
     if (embedded || chainId !== "all" || window.location.pathname !== "/explore") return;
     const url = new URL(window.location.href);
     const custom = request.mode === "custom";
-    if ((url.searchParams.get("q") ?? "") === request.q && (url.searchParams.get("model") === "custom") === custom) return;
+    const chain = request.chain && request.chain !== "all" ? String(request.chain) : null;
+    if ((url.searchParams.get("q") ?? "") === request.q
+      && (url.searchParams.get("model") === "custom") === custom
+      && url.searchParams.get("chain") === chain) return;
+    if (chain) url.searchParams.set("chain", chain);
+    else url.searchParams.delete("chain");
     if (request.q) url.searchParams.set("q", request.q);
     else url.searchParams.delete("q");
     if (custom) url.searchParams.set("model", "custom");
     else if (url.searchParams.get("model") === "custom") url.searchParams.delete("model");
     window.history.replaceState(null, "", url);
-  }, [chainId, embedded, request.mode, request.q]);
+  }, [chainId, embedded, request.chain, request.mode, request.q]);
 
   const navigate = useCallback((update: (current: Request) => Request) => {
     const next = update(requestRef.current);

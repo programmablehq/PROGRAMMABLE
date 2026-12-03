@@ -61,6 +61,23 @@ test('a shared Explore URL follows the current search without adding history ent
   expect(await page.evaluate(() => history.length)).toBe(historyLength);
 });
 
+test('shared Explore chain filters control the first read and survive a reload', async ({ page }) => {
+  const firstCatalogRead = () => page.waitForRequest(request => new URL(request.url()).pathname === '/api/explore/launches');
+  const first = firstCatalogRead();
+  await page.goto(origin + '/explore?standalone&chain=4663&q=coin#results');
+  expect(new URL((await first).url()).searchParams.get('chain')).toBe('4663');
+  await page.getByRole('button', { name: /^Filters/ }).click();
+  await expect(page.getByRole('button', { name: 'Robinhood', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Elysium', exact: true }).click();
+  await expect(page).toHaveURL(url => url.searchParams.get('chain') === '99901' && url.searchParams.get('q') === 'coin' && url.hash === '#results');
+  const afterReload = firstCatalogRead();
+  await page.reload();
+  expect(new URL((await afterReload).url()).searchParams.get('chain')).toBe('99901');
+  await page.getByRole('button', { name: /^Filters/ }).click();
+  await page.getByRole('button', { name: 'All chains', exact: true }).click();
+  await expect(page).toHaveURL(url => !url.searchParams.has('chain') && url.searchParams.get('q') === 'coin' && url.hash === '#results');
+});
+
 test('the Elysium list opens its own catalog with supported filters', async ({ page }) => {
   await page.route('**/api/explore/elysium?*', route => {
     const query = parseEthereumExploreQuery(new URL(route.request().url()).searchParams);

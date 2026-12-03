@@ -1,3 +1,5 @@
+import { tryParseViewChainId, type ViewChainId } from "@/lib/view-chain";
+
 export const LAUNCH_SORT_OPTIONS = [
   { value: "activity", label: "24h volume" },
   { value: "highest", label: "Highest market cap" },
@@ -25,7 +27,7 @@ export const LAUNCH_CHAIN_OPTIONS = [
 export const ROBINHOOD_EXPLORE_PAGE_SIZE = 10;
 export const EXPLORE_MAX_QUERY_LENGTH = 128;
 
-export type ExploreSearchEntry = { q: string; mode: "all" | "custom" };
+export type ExploreSearchEntry = { q: string; mode: "all" | "custom"; chain?: ViewChainId };
 type EntryParameter = string | readonly string[] | undefined;
 
 function singleEntryValue(value: EntryParameter) {
@@ -33,12 +35,13 @@ function singleEntryValue(value: EntryParameter) {
   return value?.length === 1 ? value[0] : undefined;
 }
 
-export function readExploreSearchEntry(search: EntryParameter, model: EntryParameter): ExploreSearchEntry | undefined {
+export function readExploreSearchEntry(search: EntryParameter, model: EntryParameter, chain?: EntryParameter): ExploreSearchEntry | undefined {
   const term = singleEntryValue(search)?.trim();
   const q = term !== undefined && term.length <= EXPLORE_MAX_QUERY_LENGTH ? term : undefined;
   const custom = singleEntryValue(model) === "custom";
-  if (q === undefined && !custom) return undefined;
-  return { q: q ?? "", mode: custom ? "custom" : "all" };
+  const chainId = tryParseViewChainId(singleEntryValue(chain));
+  if (q === undefined && !custom && chainId === null) return undefined;
+  return { q: q ?? "", mode: custom ? "custom" : "all", ...(chainId === null ? {} : { chain: chainId }) };
 }
 
 export type RobinhoodExploreFilters = {
