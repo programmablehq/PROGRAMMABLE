@@ -154,11 +154,24 @@ function validateSources(body, route, expectations, nowMs) {
     if (projection?.completedAt != null) check(timestamp(projection.completedAt, nowMs) &&
       Date.parse(projection.completedAt) <= Date.parse(projection.updatedAt), "Robinhood projection completion");
     const completedAt = projection?.completedAt ?? (projection?.nextCursor === null ? projection.updatedAt : null);
-    const projectionObservedAt = completedAt ?? projection?.updatedAt;
-    check(body.updatedAt === [...sources.map(source => source.updatedAt), ...(projection ? [projectionObservedAt] : [])].sort()[0], "Robinhood oldest source timestamp");
-    if (body.status === "ready") check(sources.every(source => source.cursor.number === source.finalizedBlock &&
-      nowMs - Date.parse(source.updatedAt) <= 300_000) && (!projection ||
-      completedAt !== null && nowMs - Date.parse(completedAt) <= 300_000), "Robinhood ready checkpoint");
+    const router = evidence.router, checked = router.checkedAt;
+    if (checked !== undefined || router.checkedThrough !== undefined || projection?.verifiedUnchangedAt !== undefined) {
+      check(timestamp(checked, nowMs) && checked === projection?.verifiedUnchangedAt && completedAt &&
+        projection?.nextCursor === null && Date.parse(checked) >= Math.max(Date.parse(completedAt), Date.parse(router.updatedAt)) &&
+        Date.parse(checked) - Date.parse(completedAt) < 86_400_000 && router.cursor.number === router.finalizedBlock &&
+        record(router.checkedThrough) && BLOCK.test(router.checkedThrough.number) && HASH.test(router.checkedThrough.hash) &&
+        BigInt(router.checkedThrough.number) >= BigInt(router.cursor.number) &&
+        (router.checkedThrough.number !== router.cursor.number || same(router.checkedThrough.hash, router.cursor.hash)),
+      "Robinhood whole-feed and finalized range observation");
+    }
+    const active = sources.filter(source => source === router || source.archivedThroughCheckpoint !== true);
+    check(sources.every(source => source.archivedThroughCheckpoint !== true || source !== router &&
+      source.cursor.number === source.finalizedBlock), "Robinhood archived checkpoint");
+    const times = active.map(source => (source === router && checked) || source.updatedAt);
+    if (projection) times.push(projection.verifiedUnchangedAt ?? completedAt ?? projection.updatedAt);
+    check(body.updatedAt === times.sort()[0], "Robinhood oldest source timestamp");
+    if (body.status === "ready") check(active.every(source => source.cursor.number === source.finalizedBlock) &&
+      (!projection || completedAt !== null) && times.every(time => nowMs - Date.parse(time) <= 300_000), "Robinhood ready checkpoint");
   }
 }
 

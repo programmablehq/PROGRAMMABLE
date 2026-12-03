@@ -79,7 +79,9 @@ const robinhoodItem = object({
 }, ["routerAddress", "launchId", "tokenAddress", "hookAddress", "creator", "poolManager", "poolId", "stampHash",
   "transactionHash", "blockNumber", "blockHash", "logIndex", "launchedAt", "name", "symbol", "decimals"]);
 const robinhoodSource = object({ source: { const: "canonical-launch-stamp-router" }, sourceAddress: address,
-  binding: text, startBlock: block, cursor: checkpoint, finalizedBlock: block, updatedAt: timestamp });
+  binding: text, startBlock: block, cursor: checkpoint, finalizedBlock: block, updatedAt: timestamp,
+  checkedAt: timestamp, checkedThrough: object({ number: block, hash }) },
+["source", "sourceAddress", "binding", "startBlock", "cursor", "finalizedBlock", "updatedAt"]);
 const moduleSourceFields = { sourceAddress: address, releaseDigest: hash, startBlock: block, cursor: checkpoint,
   finalizedBlock: block, updatedAt: timestamp, archivedThroughCheckpoint: { const: true } };
 const requiredModuleFields = ["source", "sourceAddress", "releaseDigest", "startBlock", "cursor", "finalizedBlock", "updatedAt"];
@@ -92,6 +94,7 @@ const launchProjectionSource = nullable(object({
   sourceUrl: { const: "https://api.programmable.market/v4/chains/4663/finalized-launch-projections" },
   updatedAt: timestamp, nextCursor: nullable(text),
   completedAt: { ...nullable(timestamp), description: "Last fully verified traversal. Background page progress does not renew this timestamp." },
+  verifiedUnchangedAt: { ...timestamp, description: "Time when the complete feed revision still matched the verified traversal." },
 }, ["sourceUrl", "updatedAt", "nextCursor"]));
 const baseItem = object({
   chainId: { const: 8453 }, mode: { const: "custom" }, category: { const: "custom" },
@@ -188,7 +191,7 @@ export const chainExplorePaths = {
   } },
   "/api/explore/robinhood": { get: {
     operationId: "listRobinhoodExploreLaunches", summary: "Read Robinhood Chain launch pages",
-    description: "Reads the saved verified Custom Router, exact Module Mode release indexes and finalized launch projections. Projected launches may have no primary asset or market; their original source, assurance and provider states remain separate. ready means each block source has reached its finalized cursor and the projection feed has a completed traversal within five minutes; routine projection refreshes preserve that completed observation; syncing means an admitted source is still catching up without completed coverage; stale means an observation is over five minutes old; unavailable means the snapshot cannot be read. updatedAt is the oldest active observation. Archived module releases retain their rows, timestamps and finalized checkpoints under archivedThroughCheckpoint. Incomplete module checkpoints still count toward index health. Optional market observations drive highest/lowest sorting. Activity sorts by observed USD trading volume over the last 24 hours; missing values sort after known values. The verified main token retains the first slot on every page, independently of the query and mode. It is counted once in totalItems; matchingItems excludes the pin when it does not match the query or mode. Public reads do not fall through to RPC indexing. Unknown or repeated query parameters are rejected; no chain override is accepted. This presentation feed is not a complete archive or a publication authority.",
+    description: "Reads the saved verified Custom Router, exact Module Mode release indexes and finalized launch projections. Projected launches may have no primary asset or market; their original source, assurance and provider states remain separate. ready requires finalized block coverage and a whole-feed observation within five minutes. A completed traversal or a verified unchanged feed revision supplies that observation. syncing means an admitted source is still catching up without completed coverage; stale means an observation is over five minutes old; unavailable means the snapshot cannot be read. updatedAt is the oldest active observation. Archived module releases retain their rows, timestamps and finalized checkpoints under archivedThroughCheckpoint. Incomplete module checkpoints still count toward index health. Optional market observations drive highest/lowest sorting. Activity sorts by observed USD trading volume over the last 24 hours; missing values sort after known values. The verified main token retains the first slot on every page, independently of the query and mode. It is counted once in totalItems; matchingItems excludes the pin when it does not match the query or mode. Public reads do not fall through to RPC indexing. Unknown or repeated query parameters are rejected; no chain override is accepted. This presentation feed is not a complete archive or a publication authority.",
     tags: ["Discovery"], security: [], parameters: parameters("robinhood"), responses: {
       "200": { ...response(statusPage("RobinhoodExplorePage", ["ready", "syncing", "stale"]), "Verified saved launch identities with optional presentations and markets."),
         headers: headers(["ready", "syncing", "stale"], ["public, max-age=0, s-maxage=15, stale-while-revalidate=30", "no-store"]) },
