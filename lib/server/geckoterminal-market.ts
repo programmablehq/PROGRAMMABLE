@@ -122,11 +122,23 @@ export async function readGeckoChart(token: string, chainId: number, poolId: str
   const old = charts.get(key);
   const config = CODEX_CHART_RANGES[range];
   if (old && Date.now() - Date.parse(old.observedAt) < (old.points.length ? Math.max(minute, config.refreshMs) : 2 * minute)) return old;
+  // Recent market observations include the same pool's rolling 24-hour trade counts.
+  // Keep their original timestamp when they already establish an empty interval.
+  const savedPool = observations.get(network + ":" + pool)?.pool;
+  if (savedPool && config.seconds <= 86_400 && (address === savedPool.base || address === savedPool.quote)) {
+    const age = Date.now() - Date.parse(savedPool.observedAt);
+    const { transactions, volume_usd } = savedPool.attributes;
+    const day = marketObject(transactions) ? transactions.h24 : null;
+    if (age >= 0 && age < 2 * minute && marketObject(day) && day.buys === 0 && day.sells === 0
+      && marketObject(volume_usd) && marketNumber(volume_usd.h24) === 0) {
+      return { tokenAddress: address, chainId, range, source: "geckoterminal", points: [], observedAt: savedPool.observedAt };
+    }
+  }
   return join(key, async () => {
     const to = Math.floor(Date.now() / 1000), from = to - config.seconds;
     const hourly = config.candleSeconds >= 3600;
     const query = new URLSearchParams({ aggregate: String(config.candleSeconds / (hourly ? 3600 : 60)),
-      limit: String(Math.ceil(config.seconds / config.candleSeconds) + 1), before_timestamp: String(to), token: address, currency: "usd" });
+      limit: String(Math.ceil(config.seconds / config.candleSeconds) + 1), token: address, currency: "usd" });
     const body = await data(network + "/pools/" + pool + "/ohlcv/" + (hourly ? "hour" : "minute") + "?" + query, false);
     if (!marketObject(body.meta) || ![body.meta.base, body.meta.quote].some(side =>
       marketObject(side) && typeof side.address === "string" && side.address.toLowerCase() === address)

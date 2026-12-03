@@ -38,8 +38,33 @@ it("uses the authenticated catalog pool and shows only observed closes in the se
   const chart = await readCodexChart(address, 4663, "1D", pool);
   expect(chart).toMatchObject({ source: "geckoterminal", points: [{ time: time * 1000, price: 2 }] });
   expect(String(fetcher.mock.calls[0][0])).toContain("/networks/robinhood/pools/" + pool + "/ohlcv/minute?");
+  expect(new URL(String(fetcher.mock.calls[0][0])).searchParams.has("before_timestamp")).toBe(false);
   const { acceptsCodexChart } = await import("@/lib/market/codex-chart-cache");
   expect(acceptsCodexChart(chart, address, 4663, "1D")).toBe(true);
+});
+
+it("can show a verified quiet day during backoff while still requiring historical candles for a week", async () => {
+  const attributes = { ...row.attributes, transactions: { h24: { buys: 0, sells: 0 } }, volume_usd: { h24: "0.0" } };
+  const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ data: [{ ...row, attributes }] }))
+    .mockResolvedValueOnce(new Response(null, { status: 429 }));
+  vi.stubGlobal("fetch", fetcher);
+  const { readCodexMarkets, readCodexChart } = await import("@/lib/server/codex-market");
+  const markets = await readCodexMarkets([identity]);
+  await expect(readCodexChart(address, 4663, "1W", pool)).rejects.toThrow();
+  expect(await readCodexChart(address, 4663, "1D", pool)).toMatchObject({ points: [], observedAt: markets.get(address)?.observedAt });
+  await expect(readCodexChart("0x" + "ef".repeat(20), 4663, "1D", pool)).rejects.toThrow();
+  expect(fetcher).toHaveBeenCalledTimes(2);
+});
+
+it("requires actual trade counts before using zero volume as empty history", async () => {
+  const attributes = { ...row.attributes, volume_usd: { h24: "0" } };
+  const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ data: [{ ...row, attributes }] }))
+    .mockResolvedValueOnce(new Response(null, { status: 429 }));
+  vi.stubGlobal("fetch", fetcher);
+  const { readCodexMarkets, readCodexChart } = await import("@/lib/server/codex-market");
+  await readCodexMarkets([identity]);
+  await expect(readCodexChart(address, 4663, "1D", pool)).rejects.toThrow();
+  expect(fetcher).toHaveBeenCalledTimes(2);
 });
 
 it("honors a shared upstream rate limit across coins and chart reads", async () => {
