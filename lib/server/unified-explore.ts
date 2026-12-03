@@ -74,7 +74,10 @@ export async function readUnifiedLaunches(page = 1, query = "", filters: Robinho
   ].map(row => [`${row.tokenAddress.toLowerCase()}:${row.poolId.toLowerCase()}`, row])).values()];
   const observations = wants(1) ? readConfirmingEthereumLaunches().catch(() => []) : Promise.resolve([]);
   const aiRead = wants(1) || wants(4663)
-    ? readCustomAICatalog().catch(() => ({ status:"unavailable" as const, updatedAt:null, items:[] }))
+    ? readCustomAICatalog({
+      chain: requestedChain === 1 || requestedChain === 4663 ? requestedChain : undefined,
+      archive: process.env.PROGRAMMABLE_EXPLORE_ARCHIVE_LEGACY_LAUNCHES === "true",
+    }).catch(() => ({ status:"unavailable" as const, updatedAt:null, items:[] }))
     : Promise.resolve({ status: "inactive" as const, updatedAt: null, items: [] });
   // Preserve each network's full visible universe before query/profile filters.
   // Every page and search then uses the same stable provider cache batches.
@@ -126,7 +129,7 @@ export async function readUnifiedLaunches(page = 1, query = "", filters: Robinho
     wants(8453) && dependencies.base ? base : null,
     wants(999) && dependencies.hyperevm ? hyperevm : null,
     wants(99901) && dependencies.elysium ? elysium : null,
-    (wants(1) || wants(4663)) && ai.status !== "inactive" ? ai : null].filter((source): source is NonNullable<typeof source> => source !== null);
+    (wants(1) || wants(4663)) && ai.status !== "inactive" && ai.status !== "archived" ? ai : null].filter((source): source is NonNullable<typeof source> => source !== null);
   const available = activeSources.filter(source => source.status !== "unavailable");
   const status = !available.length ? "unavailable" as const : available.length < activeSources.length || available.some(source => source.status === "partial") ? "partial" as const
     : available.some(source => source.status === "stale") ? "stale" as const
@@ -270,6 +273,7 @@ export async function readUnifiedLaunches(page = 1, query = "", filters: Robinho
   presentations.push(...aiRows.filter(row=>row.chainId===4663 && selectedKeys.has(exploreIdentityKey(row))).map(row=>({
     chainId:4663 as const,tokenAddress:row.tokenAddress,imageUrl:row.imageUrl,description:row.description,links:[],market:markets.get(exploreIdentityKey(row))??null,
   })));
-  return { scope: "all" as const, status: status === "unavailable" && fresh.length ? "partial" as const : status, sources, sourceEvidence: { robinhood: rh.sourceEvidence, ethereum: eth.sourceEvidence, base: base.sourceEvidence, hyperevm: hyperevm.sourceEvidence, elysium: elysium.sourceEvidence },
+  return { scope: "all" as const, status: status === "unavailable" && (fresh.length || (ai.status === "archived" && aiRows.length)) ? "partial" as const : status, sources, sourceEvidence: { robinhood: rh.sourceEvidence, ethereum: eth.sourceEvidence, base: base.sourceEvidence, hyperevm: hyperevm.sourceEvidence, elysium: elysium.sourceEvidence,
+    ...(ai.status === "archived" ? { customAIArchive: { updatedAt: ai.updatedAt } } : {}) },
     updatedAt, ...selection, items: enrichedItems, presentations };
 }

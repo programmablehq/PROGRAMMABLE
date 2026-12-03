@@ -188,6 +188,19 @@ describe("Unified verified source adapter", () => {
     expect(result).toMatchObject({ status: "partial", sources: { customAI: "unavailable" } });
     expect(result.items).toHaveLength(2);
   });
+  it("keeps archived coins searchable and reports the dates of the archive and the live source separately", async () => {
+    const archivedAt = "2026-01-01T00:00:00Z";
+    sources.ai.mockResolvedValue({ status: "archived", updatedAt: archivedAt, items: [{ ...rh, chainId: 4663,
+      tokenAddress: other, sourceKind: "custom-ai-v1", mode: "custom", category: "custom" }] });
+    const result = await readUnifiedLaunches(1, other, { chain: 4663, sort: "newest", matchesOnly: true });
+    expect(result).toMatchObject({ status: "ready", updatedAt: "2026-10-03T10:00:00Z",
+      sources: { customAI: "archived" }, sourceEvidence: { customAIArchive: { updatedAt: archivedAt } } });
+    expect(result.items.some(row => row.tokenAddress === other)).toBe(true);
+    sources.rh.mockRejectedValueOnce(new Error("Router unavailable"));
+    expect(await readUnifiedLaunches(1, other, { chain: 4663, sort: "newest", matchesOnly: true }))
+      .toMatchObject({ status: "partial", updatedAt: null });
+  });
+
   it("includes a finalized Custom AI coin with its saved image and description", async () => {
     const coin = { ...rh, chainId: 4663, tokenAddress: other, sourceKind: "custom-ai-v1", mode: "custom", category: "custom",
       name: "AI coin", symbol: "AI", imageUrl: "https://example.com/ai.png", description: "A fixed fee schedule" };

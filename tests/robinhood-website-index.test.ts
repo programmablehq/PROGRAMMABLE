@@ -723,6 +723,25 @@ describe("Robinhood website launch list", () => {
     expect(launchList(snapshot(rows), 1, "", NOW, { sort }, caps).items).toEqual([...known, rows[5], rows[4], rows[3]]);
   });
 
+  it("keeps completed module archives out of live freshness while preserving incomplete coverage", () => {
+    vi.stubEnv("PROGRAMMABLE_EXPLORE_ARCHIVE_LEGACY_LAUNCHES", "true");
+    try {
+      const current = new Date(NOW).toISOString(), archived = new Date(NOW - 86_400_000).toISOString();
+      const saved = snapshot([], {
+        moduleMode: { version: 1, chainId: 4663, sourceKind: "module-native-v1", sourceAddress: ROUTER,
+          releaseDigest: BINDING, startBlock: "100", cursor: point(299), finalizedBlock: "299",
+          checkpoints: [point(299)], updatedAt: archived, items: [] },
+        launchProjections: { version: 1, sourceUrl: "https://api.programmable.market/v4/chains/4663/finalized-launch-projections",
+          updatedAt: current, completedAt: current, nextCursor: null, items: [] },
+      });
+      expect(launchList(saved, 1, "", NOW)).toMatchObject({ status: "ready", updatedAt: current });
+      expect(launchList({ ...saved, moduleMode: { ...saved.moduleMode!, finalizedBlock: "300" } }, 1, "", NOW))
+        .toMatchObject({ status: "stale", updatedAt: archived });
+      expect(launchList({ ...saved, launchProjections: null }, 1, "", NOW).status).toBe("syncing");
+      expect(launchList(saved, 1, "", NOW + 301_000).status).toBe("stale");
+    } finally { vi.unstubAllEnvs(); }
+  });
+
   it("distinguishes unavailable, syncing, ready and stale while retaining indexed rows", () => {
     const row = launch(1, 150);
     const saved = snapshot([row]);
