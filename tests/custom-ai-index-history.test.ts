@@ -56,6 +56,15 @@ describe("Custom AI authenticated indexing history", () => {
     expect(publishedCustomAIIndexSources(4663)).toHaveLength(2);
   });
 
+  it("archives only complete checkpoints for the requested chain and retains their original date", async () => {
+    const updatedAt = "2020-01-01T00:00:00Z";
+    store.readObject.mockResolvedValue({ value: { updatedAt, status: "current" }, revision: 1 });
+    expect(await readCustomAICatalog({ chain: 4663, archive: true }))
+      .toMatchObject({ status: "archived", updatedAt, items: [token()] });
+    expect(await readCustomAICatalog({ chain: 4663 })).toMatchObject({ status: "stale", updatedAt });
+    store.readObject.mockResolvedValue(null);
+    expect(await readCustomAICatalog({ chain: 4663, archive: true })).toMatchObject({ status: "syncing" });
+  });
   it("keeps incomplete historical checkpoints visible as syncing", async () => {
     bindings.networks[4663] = { ...original[4663], factory: { ...original[4663].factory, address: factoryB } };
     const oldCursor = hash(`4663:${original[4663].factory.address}:${original[4663].bundleHash}`);

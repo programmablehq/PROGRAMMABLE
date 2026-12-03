@@ -186,18 +186,27 @@ export function projectionReadState(source: LaunchProjectionSnapshot, now: numbe
   return { updatedAt, status: now - Date.parse(updatedAt) > 300_000 ? "stale" as const
     : completedAt ? "ready" as const : "syncing" as const };
 }
+/** An archive is complete only through its own saved finalized checkpoint. */
+export function isArchivedModuleCheckpoint(source: ModuleModeSnapshot) {
+  return process.env.PROGRAMMABLE_EXPLORE_ARCHIVE_LEGACY_LAUNCHES === "true"
+    && !source.pending && source.cursor?.number === source.finalizedBlock;
+}
+function liveBlockSources(snapshot: RobinhoodSnapshot) {
+  return [snapshot, ...moduleModeSnapshots(snapshot).filter(source => !isArchivedModuleCheckpoint(source))];
+}
 function snapshotStatus(snapshot: RobinhoodSnapshot | null, now: number): RobinhoodLaunchList["status"] {
   if (!snapshot) return "unavailable";
-  const sources = [snapshot, ...moduleModeSnapshots(snapshot)];
+  const sources = liveBlockSources(snapshot);
   if (sources.some(source => now - Date.parse(source.updatedAt) > 300_000)) return "stale";
   const projection = snapshot.launchProjections && projectionReadState(snapshot.launchProjections, now);
   if (projection?.status === "stale") return "stale";
-  if (projection?.status === "syncing") return "syncing";
+  if (projection?.status === "syncing"
+    || (!projection && process.env.PROGRAMMABLE_EXPLORE_ARCHIVE_LEGACY_LAUNCHES === "true")) return "syncing";
   return sources.some(source => source.pending || source.cursor?.number !== source.finalizedBlock) ? "syncing" : "ready";
 }
 function snapshotUpdatedAt(snapshot: RobinhoodSnapshot | null): string | null {
   if (!snapshot) return null;
-  return [...moduleModeSnapshots(snapshot), ...(snapshot.launchProjections ? [{ updatedAt: projectionCompletedAt(snapshot.launchProjections) ?? snapshot.launchProjections.updatedAt }] : [])].reduce((oldest, source) =>
+  return [...liveBlockSources(snapshot), ...(snapshot.launchProjections ? [{ updatedAt: projectionCompletedAt(snapshot.launchProjections) ?? snapshot.launchProjections.updatedAt }] : [])].reduce((oldest, source) =>
     Date.parse(source.updatedAt) < Date.parse(oldest) ? source.updatedAt : oldest, snapshot.updatedAt);
 }
 

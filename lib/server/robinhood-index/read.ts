@@ -5,12 +5,27 @@ import { isDiscoverableRobinhoodToken, isPinnedRobinhoodToken } from "@/lib/robi
 import { readRobinhoodMarkets, readRobinhoodPresentations } from "@/lib/server/robinhood-presentation";
 import type { RobinhoodCoinMarket, RobinhoodCoinPresentation } from "@/lib/robinhood-presentation";
 import type { RobinhoodProfilePageSize } from "@/lib/robinhood-launches";
-import { exploreCatalog, launchList, moduleModeSnapshots, profileLaunchList, robinhoodLaunchMatcher, snapshotLaunches, tokenLaunchRecord, projectionCompletedAt } from "./model";
+import { exploreCatalog, launchList, moduleModeSnapshots, isArchivedModuleCheckpoint, profileLaunchList, robinhoodLaunchMatcher, snapshotLaunches, tokenLaunchRecord, projectionCompletedAt, type RobinhoodSnapshot } from "./model";
 import { indexStore } from "./store";
 
 // A page reads the saved list only. Failures never fall through to an RPC.
 const readSnapshot = unstable_cache(async () => (await indexStore().read())?.snapshot ?? null,
   ["robinhood-website-index-v1"], { revalidate: 60 });
+
+function sourceEvidence(snapshot: RobinhoodSnapshot | null) {
+  if (!snapshot) return null;
+  return {
+    router: { source: "canonical-launch-stamp-router", sourceAddress: snapshot.routerAddress, binding: snapshot.binding,
+      startBlock: snapshot.startBlock, cursor: snapshot.cursor, finalizedBlock: snapshot.finalizedBlock, updatedAt: snapshot.updatedAt },
+    modules: moduleModeSnapshots(snapshot).map(source => ({ source: source.sourceKind, sourceAddress: source.sourceAddress,
+      ...(isArchivedModuleCheckpoint(source) ? { archivedThroughCheckpoint: true as const } : {}),
+      ...(source.factoryVersion ? { factoryVersion: source.factoryVersion } : {}),
+      releaseDigest: source.releaseDigest, startBlock: source.startBlock, cursor: source.cursor,
+      finalizedBlock: source.finalizedBlock, updatedAt: source.updatedAt })),
+    launchProjections: snapshot.launchProjections ? { sourceUrl: snapshot.launchProjections.sourceUrl,
+      updatedAt: snapshot.launchProjections.updatedAt, completedAt: projectionCompletedAt(snapshot.launchProjections), nextCursor: snapshot.launchProjections.nextCursor } : null,
+  };
+}
 
 /** Complete verified discovery identities. Presentation and paging never determine membership. */
 export async function readRobinhoodExploreCatalog() {
@@ -19,16 +34,7 @@ export async function readRobinhoodExploreCatalog() {
     const state = launchList(snapshot);
     return { status: state.status, updatedAt: state.updatedAt,
       items: exploreCatalog(snapshot).filter(row => isDiscoverableRobinhoodToken(row.tokenAddress)),
-      sourceEvidence: snapshot ? {
-        router: { source: "canonical-launch-stamp-router", sourceAddress: snapshot.routerAddress, binding: snapshot.binding,
-          startBlock: snapshot.startBlock, cursor: snapshot.cursor, finalizedBlock: snapshot.finalizedBlock, updatedAt: snapshot.updatedAt },
-        modules: moduleModeSnapshots(snapshot).map(source => ({ source: source.sourceKind, sourceAddress: source.sourceAddress,
-          ...(source.factoryVersion ? { factoryVersion: source.factoryVersion } : {}),
-          releaseDigest: source.releaseDigest, startBlock: source.startBlock, cursor: source.cursor,
-          finalizedBlock: source.finalizedBlock, updatedAt: source.updatedAt })),
-        launchProjections: snapshot.launchProjections ? { sourceUrl: snapshot.launchProjections.sourceUrl,
-          updatedAt: snapshot.launchProjections.updatedAt, completedAt: projectionCompletedAt(snapshot.launchProjections), nextCursor: snapshot.launchProjections.nextCursor } : null,
-      } : null };
+      sourceEvidence: sourceEvidence(snapshot) };
   } catch {
     return { status: "unavailable" as const, updatedAt: null, items: [], sourceEvidence: null };
   }
@@ -59,16 +65,8 @@ export async function readRobinhoodLaunches(page = 1, query = "", filters: Robin
       for (const [address, market] of selected) markets.set(address, market);
     }
     // Cards reuse the same market observations used to rank the matches.
-    return { ...list, sourceEvidence: snapshot ? {
-      router: { source: "canonical-launch-stamp-router", sourceAddress: snapshot.routerAddress, binding: snapshot.binding,
-        startBlock: snapshot.startBlock, cursor: snapshot.cursor, finalizedBlock: snapshot.finalizedBlock, updatedAt: snapshot.updatedAt },
-      modules: moduleModeSnapshots(snapshot).map(source => ({ source: source.sourceKind, sourceAddress: source.sourceAddress,
-        ...(source.factoryVersion ? { factoryVersion: source.factoryVersion } : {}),
-        releaseDigest: source.releaseDigest, startBlock: source.startBlock, cursor: source.cursor,
-        finalizedBlock: source.finalizedBlock, updatedAt: source.updatedAt })),
-      launchProjections: snapshot.launchProjections ? { sourceUrl: snapshot.launchProjections.sourceUrl,
-        updatedAt: snapshot.launchProjections.updatedAt, completedAt: projectionCompletedAt(snapshot.launchProjections), nextCursor: snapshot.launchProjections.nextCursor } : null,
-    } : null, presentations: await readRobinhoodPresentations(list.items, markets).catch(() => list.items.map(row => ({
+    return { ...list, sourceEvidence: sourceEvidence(snapshot),
+      presentations: await readRobinhoodPresentations(list.items, markets).catch(() => list.items.map(row => ({
       tokenAddress: row.tokenAddress, imageUrl: null, description: null, links: [], market: markets.get(row.tokenAddress.toLowerCase()) ?? null,
     }))) };
   } catch { return { ...launchList(null, page, query, Date.now(), filters, undefined, pageSize), sourceEvidence: null, presentations: [] as RobinhoodCoinPresentation[] }; }

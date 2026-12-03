@@ -108,14 +108,17 @@ export async function syncCustomAIIndex(chainId: 1 | 4663, store: AIStore = prod
   return { status: to === BigInt(finalized.number) ? "current" as const : "syncing" as const, added:tokens.length };
 }
 
-export async function readCustomAICatalog() {
-  const sources = ([1,4663] as const).flatMap(publishedCustomAIIndexSources);
+export async function readCustomAICatalog(options: { chain?: 1 | 4663; archive?: boolean } = {}) {
+  const chains = options.chain ? [options.chain] : [1, 4663] as const;
+  const sources = chains.flatMap(publishedCustomAIIndexSources);
   if (!sources.length) return { status:"inactive" as const,updatedAt:null,items:[] as CustomAIPublicToken[] };
   const store = productionAIStore();
   const cursors = await Promise.all(sources.map(source =>
     store.readObject<Cursor>("public","index",id(`${source.chainId}:${source.factory}:${source.bundleHash}`))));
   const tokens = await store.listObjects<CustomAIPublicToken>("public","token");
-  const status = cursors.some(cursor=>!cursor) ? "syncing" as const
+  const archived = options.archive && cursors.every(cursor => cursor?.value.status === "current"
+    && Number.isFinite(Date.parse(cursor.value.updatedAt)));
+  const status = archived ? "archived" as const : cursors.some(cursor=>!cursor) ? "syncing" as const
     : cursors.some(cursor=>Date.now()-Date.parse(cursor!.value.updatedAt)>600_000) ? "stale" as const
       : cursors.some(cursor=>cursor!.value.status !== "current") ? "syncing" as const : "ready" as const;
   return { status,updatedAt:cursors.map(cursor=>cursor?.value.updatedAt).filter((value):value is string=>!!value).sort()[0]??null,items:tokens.filter(token=> sources.some(source =>
