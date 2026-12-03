@@ -96,8 +96,12 @@ no per-token configuration. Unknown source identities remain a smoke failure.
 Finalized custom projections keep a separate completion timestamp. The cursor is
 a resumable background checkpoint, not a loss of previously verified coverage.
 An initial traversal reports `syncing` until its terminal page is verified. Later
-refreshes retain the last completed observation; it becomes `stale` after five
-minutes if the worker cannot finish another traversal. Individual successful
-pages never renew that completion timestamp. Each pass drains up to 128 pages
+refreshes retain the last completed observation. The co-located recovery worker
+can revalidate a completed traversal by checking the revision of its entire
+source in the production database and the empty finalized Router range. Its small
+atomic observation is bound to the exact index ETag and website commit. Explore
+publishes the check time separately from the last traversal and retains the
+five-minute freshness limit. Other hosts use the saved traversal time. Individual successful
+pages never renew the completion timestamp. Each pass drains up to 128 pages
 within the existing 45-second projection budget, since the upstream feed can
 return one candidate per page. Verification and conditional writes are unchanged.

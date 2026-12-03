@@ -103,6 +103,11 @@ describe("profile selected public Robinhood API contract", () => {
       source.sourceCommit = { type: "string" };
     }
     const robinhood = previous.components.schemas.RobinhoodExplorePage.properties;
+    const routerEvidence = robinhood.sourceEvidence.anyOf[0].properties.router;
+    expect(routerEvidence.properties.checkedAt).toEqual({ type: "string", format: "date-time" });
+    expect(routerEvidence.properties.checkedThrough.required).toEqual(["number", "hash"]);
+    delete routerEvidence.properties.checkedAt;
+    delete routerEvidence.properties.checkedThrough;
     const blockSources = robinhood.sourceEvidence.anyOf[0].properties.modules;
     const [legacyModule, foundationModule] = blockSources.items.oneOf;
     expect(legacyModule.properties.archivedThroughCheckpoint).toEqual({ const: true });
@@ -126,13 +131,15 @@ describe("profile selected public Robinhood API contract", () => {
     expect(projection.properties.completedAt).toMatchObject({ description: expect.stringContaining("Last fully verified traversal") });
     expect(projection.required).toEqual(["sourceUrl", "updatedAt", "nextCursor"]);
     delete projection.properties.completedAt;
+    expect(projection.properties.verifiedUnchangedAt.description).toContain("complete feed revision");
+    delete projection.properties.verifiedUnchangedAt;
     const operation = previous.paths["/api/explore/robinhood"].get;
     const archiveDescription = "updatedAt is the oldest active observation. Archived module releases retain their rows, timestamps and finalized checkpoints under archivedThroughCheckpoint. Incomplete module checkpoints still count toward index health.";
     expect(operation.description).toContain(archiveDescription);
     operation.description = operation.description.replace(archiveDescription, "updatedAt is the oldest source observation.");
-    expect(operation.description).toContain("routine projection refreshes preserve that completed observation");
+    expect(operation.description).toContain("verified unchanged feed revision");
     operation.description = operation.description.replace(
-      "ready means each block source has reached its finalized cursor and the projection feed has a completed traversal within five minutes; routine projection refreshes preserve that completed observation; syncing means an admitted source is still catching up without completed coverage;",
+      "ready requires finalized block coverage and a whole-feed observation within five minutes. A completed traversal or a verified unchanged feed revision supplies that observation. syncing means an admitted source is still catching up without completed coverage;",
       "ready means each saved source has reached its finalized cursor; syncing means an admitted source is still catching up;",
     );
     const serialized = JSON.stringify(previous);

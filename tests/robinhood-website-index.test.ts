@@ -8,6 +8,7 @@ import {
   type RobinhoodSnapshot,
 } from "@/lib/server/robinhood-index/model";
 import type { IndexStore } from "@/lib/server/robinhood-index/store";
+import { withIndexObservation } from "@/lib/server/robinhood-index/observation";
 import {
   IndexBlockIncomplete,
   IndexRangeTooWide,
@@ -721,6 +722,27 @@ describe("Robinhood website launch list", () => {
       [rows[3].tokenAddress, -1], [rows[4].tokenAddress, NaN]]);
     const known = sort === "highest" ? [rows[2], rows[1], rows[0]] : [rows[0], rows[2], rows[1]];
     expect(launchList(snapshot(rows), 1, "", NOW, { sort }, caps).items).toEqual([...known, rows[5], rows[4], rows[3]]);
+  });
+
+  it("renews only the unchanged complete feed and finalized Router range at the observed Blob version", () => {
+    const completedAt = new Date(NOW - 3_600_000).toISOString();
+    const snapshotAtAudit = snapshot([], { updatedAt: completedAt, launchProjections: { version: 1,
+      sourceUrl: "https://api.programmable.market/v4/chains/4663/finalized-launch-projections",
+      updatedAt: completedAt, completedAt, nextCursor: null, items: [] } });
+    const saved = { etag: '"' + "a".repeat(32) + '"', snapshot: snapshotAtAudit };
+    const commit = "b".repeat(40), checkedAt = new Date(NOW).toISOString();
+    const proof = { version: 1, chainId: 4663, etag: saved.etag, websiteCommit: commit,
+      checkedAt, completedAt, feedRevision: "a".repeat(64), routerBase: point(299), routerThrough: point(310) };
+    const checked = withIndexObservation(saved, proof, commit, NOW);
+    expect(launchList(checked, 1, "", NOW)).toMatchObject({ status: "ready", updatedAt: checkedAt });
+    expect(checked.launchProjections?.completedAt).toBe(completedAt);
+    expect(launchList(checked, 1, "", NOW + 300_001).status).toBe("stale");
+    for (const patch of [{ etag: '"wrong"' }, { websiteCommit: "x" }, { routerBase: point(290) },
+      { routerThrough: point(299, 1) }, { checkedAt: new Date(NOW + 1000).toISOString() }]) {
+      expect(withIndexObservation(saved, { ...proof, ...patch }, commit, NOW)).toBe(snapshotAtAudit);
+    }
+    const partial = { ...snapshotAtAudit, launchProjections: { ...snapshotAtAudit.launchProjections!, nextCursor: "continue" } };
+    expect(withIndexObservation({ ...saved, snapshot: partial }, proof, commit, NOW)).toBe(partial);
   });
 
   it("keeps completed module archives out of live freshness while preserving incomplete coverage", () => {

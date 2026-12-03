@@ -5,7 +5,12 @@ import { isPinnedRobinhoodToken } from "@/lib/robinhood-explore-policy";
 import { isRobinhoodProjectedLaunch } from "@/lib/custom-launch/launch-projection-v1";
 
 export type Checkpoint = { number: string; hash: string };
+// An operator observation is attached only after the reader matches the private
+// checkpoint to the exact saved Blob. A JSON field cannot set this symbol.
+export const indexObservation = Symbol("verified Robinhood index observation");
+export type IndexObservation = { checkedAt: string; routerThrough: Checkpoint };
 export type RobinhoodSnapshot = {
+  [indexObservation]?: IndexObservation;
   version: 1;
   chainId: 4663;
   routerAddress: string;
@@ -180,9 +185,9 @@ export function moduleModeSnapshots(snapshot: RobinhoodSnapshot | null): readonl
 export function projectionCompletedAt(source: LaunchProjectionSnapshot): string | null {
   return source.completedAt ?? (source.nextCursor === null ? source.updatedAt : null);
 }
-export function projectionReadState(source: LaunchProjectionSnapshot, now: number) {
+export function projectionReadState(source: LaunchProjectionSnapshot, now: number, checkedAt?: string) {
   const completedAt = projectionCompletedAt(source);
-  const updatedAt = completedAt ?? source.updatedAt;
+  const updatedAt = completedAt && checkedAt ? checkedAt : completedAt ?? source.updatedAt;
   return { updatedAt, status: now - Date.parse(updatedAt) > 300_000 ? "stale" as const
     : completedAt ? "ready" as const : "syncing" as const };
 }
@@ -194,11 +199,14 @@ export function isArchivedModuleCheckpoint(source: ModuleModeSnapshot) {
 function liveBlockSources(snapshot: RobinhoodSnapshot) {
   return [snapshot, ...moduleModeSnapshots(snapshot).filter(source => !isArchivedModuleCheckpoint(source))];
 }
+function blockObservedAt(source: RobinhoodSnapshot | ModuleModeSnapshot) {
+  return ("routerAddress" in source && source[indexObservation]?.checkedAt) || source.updatedAt;
+}
 function snapshotStatus(snapshot: RobinhoodSnapshot | null, now: number): RobinhoodLaunchList["status"] {
   if (!snapshot) return "unavailable";
   const sources = liveBlockSources(snapshot);
-  if (sources.some(source => now - Date.parse(source.updatedAt) > 300_000)) return "stale";
-  const projection = snapshot.launchProjections && projectionReadState(snapshot.launchProjections, now);
+  if (sources.some(source => now - Date.parse(blockObservedAt(source)) > 300_000)) return "stale";
+  const projection = snapshot.launchProjections && projectionReadState(snapshot.launchProjections, now, snapshot[indexObservation]?.checkedAt);
   if (projection?.status === "stale") return "stale";
   if (projection?.status === "syncing"
     || (!projection && process.env.PROGRAMMABLE_EXPLORE_ARCHIVE_LEGACY_LAUNCHES === "true")) return "syncing";
@@ -206,8 +214,10 @@ function snapshotStatus(snapshot: RobinhoodSnapshot | null, now: number): Robinh
 }
 function snapshotUpdatedAt(snapshot: RobinhoodSnapshot | null): string | null {
   if (!snapshot) return null;
-  return [...liveBlockSources(snapshot), ...(snapshot.launchProjections ? [{ updatedAt: projectionCompletedAt(snapshot.launchProjections) ?? snapshot.launchProjections.updatedAt }] : [])].reduce((oldest, source) =>
-    Date.parse(source.updatedAt) < Date.parse(oldest) ? source.updatedAt : oldest, snapshot.updatedAt);
+  const times = liveBlockSources(snapshot).map(blockObservedAt);
+  if (snapshot.launchProjections) times.push(snapshot[indexObservation]?.checkedAt
+    ?? projectionCompletedAt(snapshot.launchProjections) ?? snapshot.launchProjections.updatedAt);
+  return times.reduce((oldest, time) => Date.parse(time) < Date.parse(oldest) ? time : oldest);
 }
 
 /** A coin keeps the freshness and progress of the source that actually contains its verified record. */
@@ -220,11 +230,12 @@ export function tokenLaunchRecord(snapshot: RobinhoodSnapshot | null, address: s
     const token = source.items.find(row => row.tokenAddress.toLowerCase() === identity
       || row.launchProjection?.components.some(component => component.expectedAddress.toLowerCase() === identity));
     if (!token) continue;
-    if ("nextCursor" in source) return { ...projectionReadState(source, now), token };
+    if ("nextCursor" in source) return { ...projectionReadState(source, now, snapshot?.[indexObservation]?.checkedAt), token };
     const syncing = Boolean(source.pending || source.cursor?.number !== source.finalizedBlock);
+    const updatedAt = blockObservedAt(source);
     return {
-      status: now - Date.parse(source.updatedAt) > 300_000 ? "stale" : syncing ? "syncing" : "ready",
-      updatedAt: source.updatedAt,
+      status: now - Date.parse(updatedAt) > 300_000 ? "stale" : syncing ? "syncing" : "ready",
+      updatedAt,
       token,
     };
   }

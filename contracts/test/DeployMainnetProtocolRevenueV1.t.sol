@@ -4,15 +4,21 @@ pragma solidity 0.8.26;
 import { Test } from "forge-std/Test.sol";
 
 import { DeployMainnetProtocolRevenueV1 } from "../script/DeployMainnetProtocolRevenueV1.s.sol";
+import { ProtocolRevenueExecutionEnforcerV1 } from "../src/ProtocolRevenueExecutionEnforcerV1.sol";
 
 contract DeployMainnetProtocolRevenueV1Test is Test {
+    // The reviewed V1 Router fork uses this same Ethereum state.
+    uint256 internal constant REVIEWED_BLOCK = 25_781_900;
+    bytes32 internal constant REVIEWED_AUTHORITY_HASH =
+        0xb09ef517c48d2bf6eed05457ff56871b2596e3fc904fc6e9795882a870c2e993;
+    string internal rpc;
     DeployMainnetProtocolRevenueV1 internal deployment;
     address internal broadcaster;
     address internal keeper;
 
     function setUp() public {
-        string memory rpc = vm.envOr("ETHEREUM_RPC_URL", string("https://ethereum-rpc.publicnode.com"));
-        vm.createSelectFork(rpc);
+        rpc = vm.envOr("ETHEREUM_RPC_URL", string("https://ethereum-rpc.publicnode.com"));
+        vm.createSelectFork(rpc, REVIEWED_BLOCK);
         deployment = new DeployMainnetProtocolRevenueV1();
         broadcaster = makeAddr("protocolRevenueBroadcaster");
         keeper = makeAddr("protocolRevenueKeeper");
@@ -36,6 +42,7 @@ contract DeployMainnetProtocolRevenueV1Test is Test {
         assertEq(address(result.enforcer), plan.enforcer);
         assertEq(address(result.executor), plan.executor);
         assertEq(address(result.enforcer.router()), plan.router);
+        assertEq(result.enforcer.REVENUE_AUTHORITY_CODE_HASH(), REVIEWED_AUTHORITY_HASH);
         assertEq(address(result.executor.router()), plan.router);
         assertEq(address(result.executor.enforcer()), plan.enforcer);
         assertEq(result.router.REVENUE_AUTHORITY(), deployment.REVENUE_AUTHORITY());
@@ -58,6 +65,26 @@ contract DeployMainnetProtocolRevenueV1Test is Test {
         assertEq(result.enforcerRuntimeCodeHash, address(result.enforcer).codehash);
         assertEq(result.executorRuntimeCodeHash, address(result.executor).codehash);
         assertEq(vm.getNonce(broadcaster), uint256(startingNonce) + 3);
+    }
+
+    function test_currentAuthorityMustMatchReviewedDelegation() public {
+        vm.createSelectFork(rpc);
+        DeployMainnetProtocolRevenueV1 current = new DeployMainnetProtocolRevenueV1();
+        vm.deal(broadcaster, 10 ether);
+        address authority = current.REVENUE_AUTHORITY();
+        bytes32 observed = authority.codehash;
+        uint64 startingNonce = vm.getNonce(broadcaster);
+        if (observed != REVIEWED_AUTHORITY_HASH) {
+            vm.expectRevert(
+                abi.encodeWithSelector(
+                    ProtocolRevenueExecutionEnforcerV1.CodeHashMismatch.selector,
+                    authority,
+                    REVIEWED_AUTHORITY_HASH,
+                    observed
+                )
+            );
+        }
+        current.deployReviewed(broadcaster, startingNonce, keeper);
     }
 
     function test_planRejectsZeroBroadcaster() public {

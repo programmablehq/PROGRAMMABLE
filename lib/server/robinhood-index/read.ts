@@ -5,25 +5,29 @@ import { isDiscoverableRobinhoodToken, isPinnedRobinhoodToken } from "@/lib/robi
 import { readRobinhoodMarkets, readRobinhoodPresentations } from "@/lib/server/robinhood-presentation";
 import type { RobinhoodCoinMarket, RobinhoodCoinPresentation } from "@/lib/robinhood-presentation";
 import type { RobinhoodProfilePageSize } from "@/lib/robinhood-launches";
-import { exploreCatalog, launchList, moduleModeSnapshots, isArchivedModuleCheckpoint, profileLaunchList, robinhoodLaunchMatcher, snapshotLaunches, tokenLaunchRecord, projectionCompletedAt, type RobinhoodSnapshot } from "./model";
+import { indexObservation, exploreCatalog, launchList, moduleModeSnapshots, isArchivedModuleCheckpoint, profileLaunchList, robinhoodLaunchMatcher, snapshotLaunches, tokenLaunchRecord, projectionCompletedAt, type RobinhoodSnapshot } from "./model";
 import { indexStore } from "./store";
+import { readObservedSnapshot } from "./observation";
 
 // A page reads the saved list only. Failures never fall through to an RPC.
-const readSnapshot = unstable_cache(async () => (await indexStore().read())?.snapshot ?? null,
-  ["robinhood-website-index-v1"], { revalidate: 60 });
+const readSaved = unstable_cache(async () => indexStore().read(), ["robinhood-website-index-with-etag-v1"], { revalidate: 60 });
+const readSnapshot = async () => readObservedSnapshot(await readSaved());
 
 function sourceEvidence(snapshot: RobinhoodSnapshot | null) {
   if (!snapshot) return null;
+  const observation = snapshot[indexObservation];
   return {
     router: { source: "canonical-launch-stamp-router", sourceAddress: snapshot.routerAddress, binding: snapshot.binding,
-      startBlock: snapshot.startBlock, cursor: snapshot.cursor, finalizedBlock: snapshot.finalizedBlock, updatedAt: snapshot.updatedAt },
+      startBlock: snapshot.startBlock, cursor: snapshot.cursor, finalizedBlock: snapshot.finalizedBlock, updatedAt: snapshot.updatedAt,
+      ...(observation ? { checkedAt: observation.checkedAt, checkedThrough: observation.routerThrough } : {}) },
     modules: moduleModeSnapshots(snapshot).map(source => ({ source: source.sourceKind, sourceAddress: source.sourceAddress,
       ...(isArchivedModuleCheckpoint(source) ? { archivedThroughCheckpoint: true as const } : {}),
       ...(source.factoryVersion ? { factoryVersion: source.factoryVersion } : {}),
       releaseDigest: source.releaseDigest, startBlock: source.startBlock, cursor: source.cursor,
       finalizedBlock: source.finalizedBlock, updatedAt: source.updatedAt })),
     launchProjections: snapshot.launchProjections ? { sourceUrl: snapshot.launchProjections.sourceUrl,
-      updatedAt: snapshot.launchProjections.updatedAt, completedAt: projectionCompletedAt(snapshot.launchProjections), nextCursor: snapshot.launchProjections.nextCursor } : null,
+      updatedAt: snapshot.launchProjections.updatedAt, completedAt: projectionCompletedAt(snapshot.launchProjections), nextCursor: snapshot.launchProjections.nextCursor,
+      ...(observation ? { verifiedUnchangedAt: observation.checkedAt } : {}) } : null,
   };
 }
 
