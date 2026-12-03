@@ -439,6 +439,13 @@ describe("generic vNext routed swap", () => {
     expect(fetcher).not.toHaveBeenCalled();
     expect(() => productionTradeRpcsV1({ ...configuration, ROBINHOOD_V4_RPC_PRIMARY_TRUST_DOMAIN: "alchemy.com" })).toThrow();
     expect(() => productionTradeRpcsV1({ ...configuration, ROBINHOOD_V4_RPC_PRIMARY_AUTHENTICATION: "public" })).toThrow();
+    const pinax = { ...configuration, ROBINHOOD_V4_RPC_SECONDARY_PROVIDER_ID: "pinax",
+      ROBINHOOD_V4_RPC_SECONDARY_TRUST_DOMAIN: "pinax.network",
+      ROBINHOOD_V4_RPC_SECONDARY_URL: "https://robinhood.rpc.pinax.network/v1/fixturecredentialonly123456/" };
+    expect(productionTradeRpcsV1(pinax, fetcher)).toHaveLength(2);
+    expect(() => productionTradeRpcsV1({ ...pinax, ROBINHOOD_V4_RPC_SECONDARY_PROVIDER_ID: "alchemy" })).toThrow();
+    expect(() => productionTradeRpcsV1({ ...pinax, ROBINHOOD_V4_RPC_SECONDARY_TRUST_DOMAIN: "drpc.org" })).toThrow();
+    expect(() => productionTradeRpcsV1({ ...pinax, ROBINHOOD_V4_RPC_SECONDARY_URL: pinax.ROBINHOOD_V4_RPC_SECONDARY_URL + "?token=other" })).toThrow();
   });
   it("preserves cleared slots and destroyed accounts in poststate readbacks", () => {
     expect(tradePostStateV1({ pre: { [component]: { code: runtime, storage: { [hash]: hash } } }, post: {} }))

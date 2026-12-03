@@ -1,7 +1,7 @@
 import { CODEX_CHART_RANGES, marketObject, type CodexChart, type CodexChartRange } from "./codex";
 
 export function acceptsCodexChart(value: unknown, token: string, chain: number, range: string, now = Date.now()): value is CodexChart {
-  if (!marketObject(value) || value.tokenAddress !== token.toLowerCase() || value.chainId !== chain || value.range !== range || value.source !== "codex"
+  if (!marketObject(value) || value.tokenAddress !== token.toLowerCase() || value.chainId !== chain || value.range !== range || (value.source !== "codex" && value.source !== "geckoterminal")
     || typeof value.observedAt !== "string" || !Number.isFinite(Date.parse(value.observedAt)) || now - Date.parse(value.observedAt) > 180_000
     || Date.parse(value.observedAt) > now + 30_000 || !Array.isArray(value.points) || value.points.length > 1_000) return false;
   const points = value.points;

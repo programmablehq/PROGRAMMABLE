@@ -6,7 +6,7 @@ import { CodexPriceChart } from "./codex-price-chart";
 import styles from "./robinhood-token-view.module.css";
 import liveStyles from "./robinhood-live-chart.module.css";
 
-type ChartMarket = RobinhoodCoinMarket & Readonly<{ source?: "dexscreener" | "uniswap-v4" | "codex" }>;
+type ChartMarket = RobinhoodCoinMarket;
 type ChartProps = Readonly<{ poolId: string; tokenAddress?: string; name: string; market?: ChartMarket | null; chainId?: 1 | 4663 | 8453 | 999 | 99901 }>;
 export type RobinhoodLivePrice = Readonly<{ time: number; price: number }>;
 

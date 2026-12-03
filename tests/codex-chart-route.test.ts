@@ -9,6 +9,7 @@ vi.mock("@/lib/server/base-explore", () => ({ readBaseToken: mocks.base }));
 vi.mock("@/lib/server/hyperevm-explore", () => ({ readHyperEvmToken: mocks.hyperevm }));
 import { GET } from "@/app/api/market/chart/route";
 const address = `0x${"ab".repeat(20)}`;
+const poolId = `0x${"cd".repeat(32)}`;
 afterEach(() => vi.resetAllMocks());
 it.each(["token=bad", `token=${address}&range=all`, `token=${address}&chain=10`, `token=${address}&query=arbitrary`,
   `token=${address}&token=${address}`, `token=${address}&range=1m&range=1D`])("rejects invalid chart inputs without provider calls: %s", async query => {
@@ -17,21 +18,21 @@ it.each(["token=bad", `token=${address}&range=all`, `token=${address}&chain=10`,
 });
 describe("verified chart identity", () => {
   it("serves a verified last-minute chart with a bounded shared cache", async () => {
-    mocks.robinhood.mockResolvedValue({ token: { tokenAddress: address } });
+    mocks.robinhood.mockResolvedValue({ token: { tokenAddress: address, poolId } });
     mocks.chart.mockResolvedValue({ tokenAddress: address, chainId: 4663, range: "1m", source: "codex", points: [{ time: 1, price: 1 }] });
     const response = await GET(new Request(`https://example.com/api/market/chart?token=${address}&range=1m`));
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toContain("s-maxage=30");
-    expect(mocks.chart).toHaveBeenCalledExactlyOnceWith(address, 4663, "1m");
+    expect(mocks.chart).toHaveBeenCalledExactlyOnceWith(address, 4663, "1m", poolId);
     expect(await response.json()).toMatchObject({ range: "1m", source: "codex" });
   });
   it("binds a Base chart to the verified Base token record", async () => {
-    mocks.base.mockResolvedValue({ chainId: 8453, status: "ready", token: { tokenAddress: address } });
+    mocks.base.mockResolvedValue({ chainId: 8453, status: "ready", token: { tokenAddress: address, poolId } });
     mocks.chart.mockResolvedValue({ tokenAddress: address, chainId: 8453, range: "1m", source: "codex", points: [{ time: 1, price: 1 }] });
     const response = await GET(new Request(`https://example.com/api/market/chart?token=${address}&chain=8453&range=1m`));
     expect(response.status).toBe(200);
     expect(mocks.base).toHaveBeenCalledExactlyOnceWith(address);
-    expect(mocks.chart).toHaveBeenCalledExactlyOnceWith(address, 8453, "1m");
+    expect(mocks.chart).toHaveBeenCalledExactlyOnceWith(address, 8453, "1m", poolId);
     expect(mocks.robinhood).not.toHaveBeenCalled();
     expect(mocks.ethereum).not.toHaveBeenCalled();
   });

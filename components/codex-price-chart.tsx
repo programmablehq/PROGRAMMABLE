@@ -88,7 +88,7 @@ export function CodexPriceChart({ tokenAddress, chainId, name, market }: { token
         {selected ? <circle className={styles.point} cx={selected.x} cy={selected.y} r="4" /> : null}
       </svg> : chart && hasLastPrice ? <svg className={styles.svg} viewBox="0 0 800 320" preserveAspectRatio="none" role="img" aria-label={`${name}: last known market capitalization. No trades in this period.`}>
         <path className={styles.line} d="M16,160 L784,160" vectorEffect="non-scaling-stroke" />
-      </svg> : <div className={styles.empty} role="status">{!chart && !failed ? <span className={styles.skeleton} aria-label="Loading price history" /> : failed ? "Chart is temporarily unavailable." : "No price has been recorded yet."}</div>}
+      </svg> : <div className={styles.empty} role="status">{!chart && !failed ? <span className={styles.skeleton} aria-label="Loading price history" /> : failed ? "Chart is temporarily unavailable." : "No price was recorded in this time range."}</div>}
     </div>
   </figure>;
 }

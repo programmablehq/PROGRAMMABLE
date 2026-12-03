@@ -17,25 +17,27 @@ const addressV1 = (v: unknown): Address => typeof v === "string" && /^0x[0-9a-f]
 export function productionTradeRpcsV1(env: Readonly<Record<string, string | undefined>> = process.env, fetcher: typeof fetch = fetch): readonly [TradeRpcV1, TradeRpcV1] {
   const endpoints = [env.ROBINHOOD_V4_RPC_PRIMARY_URL ?? env.ROBINHOOD_RPC_URL,
     env.ROBINHOOD_V4_RPC_SECONDARY_URL ?? env.ROBINHOOD_SECONDARY_RPC_URL];
-  const domains = ["drpc.org", "alchemy.com"];
+  const secondary = env.ROBINHOOD_V4_RPC_SECONDARY_PROVIDER_ID === "pinax"
+    ? { id: "pinax", domain: "pinax.network", url: /^https:\/\/robinhood\.rpc\.pinax\.network\/v1\/[A-Za-z0-9_-]{24,128}\/$/u }
+    : { id: "alchemy", domain: "alchemy.com", url: /^https:\/\/robinhood-mainnet\.g\.alchemy\.com\/v2\/[A-Za-z0-9_-]{16,256}$/u };
+  const profiles = [
+    { id: "drpc", domain: "drpc.org", url: /^https:\/\/lb\.drpc\.live\/robinhood\/[A-Za-z0-9_-]{16,256}$/u },
+    secondary,
+  ] as const;
   return endpoints.map((endpoint, index) => {
     let url: URL;
     try { url = new URL(endpoint ?? ""); } catch { return pendingTradeV1("TRADE_PROVIDER_CONFIGURATION_PENDING"); }
-    const domain = domains[index]!;
+    const profile = profiles[index]!;
     const prefix = index === 0 ? "ROBINHOOD_V4_RPC_PRIMARY" : "ROBINHOOD_V4_RPC_SECONDARY";
-    const providerId = index === 0 ? "drpc" : "alchemy";
-    // Same reviewed endpoints as the existing Robinhood V4 submission adapter.
-    const reviewed = index === 0 ? /^https:\/\/lb\.drpc\.live\/robinhood\/[A-Za-z0-9_-]{16,256}$/.test(endpoint ?? "")
-      : /^https:\/\/robinhood-mainnet\.g\.alchemy\.com\/v2\/[A-Za-z0-9_-]{16,256}$/.test(endpoint ?? "");
-    if (url.protocol !== "https:" || url.username || url.password || url.port || url.search || url.hash || !reviewed
-      || (env[`${prefix}_PROVIDER_ID`] !== undefined && env[`${prefix}_PROVIDER_ID`] !== providerId)
-      || (env[`${prefix}_TRUST_DOMAIN`] !== undefined && env[`${prefix}_TRUST_DOMAIN`] !== domain)
+    if (url.protocol !== "https:" || url.username || url.password || url.port || url.search || url.hash || !profile.url.test(endpoint ?? "")
+      || (env[`${prefix}_PROVIDER_ID`] !== undefined && env[`${prefix}_PROVIDER_ID`] !== profile.id)
+      || (env[`${prefix}_TRUST_DOMAIN`] !== undefined && env[`${prefix}_TRUST_DOMAIN`] !== profile.domain)
       || (env[`${prefix}_AUTHENTICATION`] !== undefined && env[`${prefix}_AUTHENTICATION`] !== "provider-credential")) return pendingTradeV1("TRADE_PROVIDER_CONFIGURATION_PENDING");
     return async (method: string, params: readonly unknown[]) => {
       const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), 10_000);
       try {
         const response = await fetcher(url, { method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), cache: "no-store", signal: controller.signal });
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), cache: "no-store", redirect: "error", signal: controller.signal });
         if (!response.ok || !response.body || Number(response.headers.get("content-length") ?? 0) > 1_048_576) return pendingTradeV1();
         const reader = response.body.getReader(), chunks: Uint8Array[] = []; let size = 0;
         try {
