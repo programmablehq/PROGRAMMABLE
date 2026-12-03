@@ -8,6 +8,14 @@ const token = `0x${"ab".repeat(20)}`, time = Date.parse("2026-10-03T09:30:00Z");
 const chart = (range: CodexChart["range"] = "1D", now = time): CodexChart => ({ tokenAddress: token, chainId: 4663, range, source: "codex", observedAt: new Date(now).toISOString(), points: [{ time: now - 60_000, price: .001 }, { time: now, price: .002 }] });
 
 describe("Shared chart navigation cache", () => {
+  it("retains the actual timestamp and validates the source of pool observations", () => {
+    const value = { ...chart(), source: "uniswap-v4", kind: "pool-observations" };
+    expect(acceptsCodexChart(value, token, 4663, "1D", time + 300_000)).toBe(true);
+    expect(acceptsCodexChart(value, token, 4663, "1D", time + 900_001)).toBe(false);
+    expect(acceptsCodexChart({ ...value, points: [] }, token, 4663, "1D", time)).toBe(false);
+    expect(acceptsCodexChart({ ...value, observedAt: new Date(time+10).toISOString() }, token, 4663, "1D", time)).toBe(false);
+    expect(acceptsCodexChart({ ...value, kind: undefined }, token, 4663, "1D", time)).toBe(false);
+  });
   it("keeps the previous period visible until the requested history arrives", () => {
     const previous = chart("1D");
     expect(chartForNavigation(undefined, previous, token, 4663, time)).toBe(previous);

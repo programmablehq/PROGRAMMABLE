@@ -1,10 +1,16 @@
 import { CODEX_CHART_RANGES, marketObject, type CodexChart, type CodexChartRange } from "./codex";
+import { ROBINHOOD_MARKET_MAX_AGE_MS } from "../robinhood-presentation";
 
 export function acceptsCodexChart(value: unknown, token: string, chain: number, range: string, now = Date.now()): value is CodexChart {
-  if (!marketObject(value) || value.tokenAddress !== token.toLowerCase() || value.chainId !== chain || value.range !== range || (value.source !== "codex" && value.source !== "geckoterminal")
-    || typeof value.observedAt !== "string" || !Number.isFinite(Date.parse(value.observedAt)) || now - Date.parse(value.observedAt) > 180_000
+  if (!marketObject(value)) return false;
+  const observed = value.kind === "pool-observations";
+  if (observed ? value.source !== "uniswap-v4" && value.source !== "geckoterminal"
+    : value.kind !== undefined || value.source !== "codex" && value.source !== "geckoterminal") return false;
+  if (value.tokenAddress !== token.toLowerCase() || value.chainId !== chain || value.range !== range
+    || typeof value.observedAt !== "string" || !Number.isFinite(Date.parse(value.observedAt)) || now - Date.parse(value.observedAt) > (observed ? ROBINHOOD_MARKET_MAX_AGE_MS : 180_000)
     || Date.parse(value.observedAt) > now + 30_000 || !Array.isArray(value.points) || value.points.length > 1_000) return false;
   const points = value.points;
+  if (observed && (!marketObject(points.at(-1)) || points.at(-1).time !== Date.parse(value.observedAt))) return false;
   return points.every((point, index) => marketObject(point) && typeof point.time === "number" && Number.isSafeInteger(point.time)
     && point.time > 0 && point.time <= now + 30_000 && (!index || point.time > points[index - 1].time)
     && typeof point.price === "number" && Number.isFinite(point.price) && point.price > 0);
