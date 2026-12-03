@@ -27,7 +27,7 @@ describe("profile selected public Robinhood API contract", () => {
 
   it("preserves the historical launch profile while website OpenAPI adds completed and early index observations", async () => {
     const actual = await document("4.0.0");
-    expect(actual.info.version).toBe("1.19.2");
+    expect(actual.info.version).toBe("1.19.3");
     expect(actual.paths["/api/explore/base"].get).toMatchObject({
       operationId: "listBaseExploreLaunches", security: [],
       responses: { "200": { content: { "application/json": { schema: { $ref: "#/components/schemas/BaseExplorePage" } } } } },
@@ -102,11 +102,34 @@ describe("profile selected public Robinhood API contract", () => {
       source.deployment = { type: "string" };
       source.sourceCommit = { type: "string" };
     }
+    const robinhood = previous.components.schemas.RobinhoodExplorePage.properties;
+    const blockSources = robinhood.sourceEvidence.anyOf[0].properties.modules;
+    const [legacyModule, foundationModule] = blockSources.items.oneOf;
+    expect(legacyModule.properties.archivedThroughCheckpoint).toEqual({ const: true });
+    expect(foundationModule.properties).toEqual({
+      ...legacyModule.properties, source: { const: "module-foundation-v1" }, factoryVersion: { enum: ["v1", "v2", "v3"] },
+    });
+    expect(foundationModule.required).toEqual([...legacyModule.required, "factoryVersion"]);
+    delete legacyModule.properties.archivedThroughCheckpoint;
+    blockSources.items = legacyModule;
+    const archivedItem = robinhood.items.items.properties;
+    expect(archivedItem.sourceKind.enum).toContain("module-foundation-v1");
+    expect(archivedItem.protocolFeeBps).toEqual({ enum: [10, 30] });
+    expect(archivedItem.factoryVersion).toEqual({ enum: ["v1", "v2", "v3"] });
+    expect(archivedItem.feeLedgerAddress).toEqual({ $ref: "#/components/schemas/EthereumAddress" });
+    expect(archivedItem.metadataHash).toEqual({ $ref: "#/components/schemas/Hex32" });
+    expect(archivedItem.compositionHash).toEqual(archivedItem.metadataHash);
+    archivedItem.sourceKind.enum = archivedItem.sourceKind.enum.filter((kind: string) => kind !== "module-foundation-v1");
+    archivedItem.protocolFeeBps = { const: 10 };
+    for (const key of ["factoryVersion", "feeLedgerAddress", "metadataHash", "compositionHash"]) delete archivedItem[key];
     const projection = previous.components.schemas.RobinhoodExplorePage.properties.sourceEvidence.anyOf[0].properties.launchProjections.anyOf[0];
     expect(projection.properties.completedAt).toMatchObject({ description: expect.stringContaining("Last fully verified traversal") });
     expect(projection.required).toEqual(["sourceUrl", "updatedAt", "nextCursor"]);
     delete projection.properties.completedAt;
     const operation = previous.paths["/api/explore/robinhood"].get;
+    const archiveDescription = "updatedAt is the oldest active observation. Archived module releases retain their rows, timestamps and finalized checkpoints under archivedThroughCheckpoint. Incomplete module checkpoints still count toward index health.";
+    expect(operation.description).toContain(archiveDescription);
+    operation.description = operation.description.replace(archiveDescription, "updatedAt is the oldest source observation.");
     expect(operation.description).toContain("routine projection refreshes preserve that completed observation");
     operation.description = operation.description.replace(
       "ready means each block source has reached its finalized cursor and the projection feed has a completed traversal within five minutes; routine projection refreshes preserve that completed observation; syncing means an admitted source is still catching up without completed coverage;",

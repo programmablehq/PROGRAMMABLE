@@ -61,7 +61,7 @@ export const programmablePublicOpenApi = {
   openapi: "3.1.0",
   info: {
     title: "Programmable developer APIs",
-    version: "1.19.2",
+    version: "1.19.3",
     summary:
       "Ethereum, Robinhood, Base and HyperEVM Explore feeds, Custom launch contracts and release discovery.",
     description:
