@@ -3,7 +3,9 @@ import { readHyperEvmToken } from "@/lib/server/hyperevm-explore";
 import { readBaseToken } from "@/lib/server/base-explore";
 import { NextResponse } from "next/server";
 import { CODEX_CHART_RANGES, marketAddress, type CodexChartRange } from "@/lib/market/codex";
-import { readCodexChart } from "@/lib/server/codex-market";
+import { readCodexChart, readCodexMarkets } from "@/lib/server/codex-market";
+import { observedPoolChart } from "@/lib/server/pool-price-chart";
+import type { RobinhoodCoinMarket } from "@/lib/robinhood-presentation";
 import { readEthereumExploreCatalog } from "@/lib/server/ethereum-explore";
 import { readRobinhoodToken } from "@/lib/server/robinhood-index/read";
 
@@ -18,10 +20,12 @@ export async function GET(request: Request) {
     || [...query.keys()].some(key => !["token", "chain", "range"].includes(key) || query.getAll(key).length !== 1)) return NextResponse.json({ error: "Invalid chart request" }, { status: 400 });
   try {
     let poolId: string | null | undefined;
+    let poolMarket: RobinhoodCoinMarket | null = null;
     if (chainId === 8453 || chainId === 999 || chainId === 99901) {
-      const { token } = await evmTokenReaders[chainId](address);
+      const { token, presentation } = await evmTokenReaders[chainId](address);
       if (!token) return NextResponse.json({ error: "Launch not found" }, { status: 404 });
       poolId = token.poolId;
+      if (presentation?.chainId === chainId && presentation.tokenAddress.toLowerCase() === address) poolMarket = presentation.market;
     }
     if (chainId === 4663) {
       const record = await readRobinhoodToken(address);
@@ -38,7 +42,16 @@ export async function GET(request: Request) {
       }
       poolId = token.poolId;
     }
-    const chart = await readCodexChart(address, chainId, range as CodexChartRange, poolId);
+    const chart = await readCodexChart(address, chainId, range as CodexChartRange, poolId).catch(async error => {
+      if (!poolId) throw error;
+      if (chainId === 1 || chainId === 4663) {
+        const markets = await readCodexMarkets([{ tokenAddress: address, poolId }], chainId);
+        poolMarket = markets.get(address) ?? null;
+      }
+      const observed = observedPoolChart(address, chainId, poolId, range as CodexChartRange, poolMarket);
+      if (!observed) throw error;
+      return observed;
+    });
     const refreshSeconds = chart.points.length ? CODEX_CHART_RANGES[range as CodexChartRange].refreshMs / 1_000 : 120;
     return NextResponse.json(chart, { headers: { "Cache-Control": `public, max-age=${Math.min(15, refreshSeconds)}, s-maxage=${refreshSeconds}, stale-while-revalidate=30` } });
   } catch { return NextResponse.json({ error: "Price history is temporarily unavailable" }, { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "15" } }); }

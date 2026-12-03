@@ -49,6 +49,7 @@ export function CodexPriceChart({ tokenAddress, chainId, name, market }: { token
   const points = chart?.points ?? [];
   const last = points.at(-1);
   const inspected = hover !== null ? points[hover] : undefined;
+  const observingPool = chart?.kind === "pool-observations";
   const valuation = coinValuation(market);
   const valueLabel = valuation.label === "FDV" ? "Fully diluted valuation" : "Market capitalization";
   const marketCap = inspected ? chartMarketCap(inspected.price, market) : valuation.value;
@@ -71,8 +72,11 @@ export function CodexPriceChart({ tokenAddress, chainId, name, market }: { token
   const displayedRange = chart?.range ?? range;
   const changingRange = displayedRange !== range && !failed;
   const warmRange = (value: CodexChartRange) => { if (value !== displayedRange) void codexChartCache.load(tokenAddress, chainId, value).catch(() => {}); };
-  return <figure className={styles.figure} aria-label={`${name} ${valuation.label.toLowerCase()} chart`} aria-busy={changingRange}>
-    <header className={styles.header}><div><p className={styles.price} aria-label={`${valueLabel} in USD`} title={inspected ? "Based on the current token supply" : valuation.title}>{marketCap != null ? coinDollars(marketCap) : "—"}</p>
+  return <figure className={styles.figure} aria-label={observingPool ? `${name} observed pool prices` : `${name} ${valuation.label.toLowerCase()} chart`} aria-busy={changingRange}>
+    <header className={styles.header}><div>{observingPool && last ? <>
+      <p className={styles.price} aria-label="Observed pool price in USD">{coinDollars((inspected ?? last).price, true)}</p>
+      <p className={styles.status}>Pool price observed {stamp((inspected ?? last).time)} UTC</p>
+    </> : <p className={styles.price} aria-label={`${valueLabel} in USD`} title={inspected ? "Based on the current token supply" : valuation.title}>{marketCap != null ? coinDollars(marketCap) : "—"}</p>}
       {failed && displayedRange !== range ? <p className={styles.status} role="status">Couldn’t load {range}. Showing {displayedRange}.</p> : null}</div>
       <nav className={styles.ranges} aria-label="Chart period">{(Object.keys(CODEX_CHART_RANGES) as CodexChartRange[]).map(value => <button key={value} type="button" title={CODEX_CHART_RANGES[value].label} aria-pressed={displayedRange === value} data-pending={changingRange && range === value || undefined} onPointerEnter={() => warmRange(value)} onFocus={() => warmRange(value)} onPointerDown={() => warmRange(value)} onClick={() => { setHover(null); setRange(value); }}>{value}</button>)}</nav>
     </header>
@@ -85,7 +89,9 @@ export function CodexPriceChart({ tokenAddress, chainId, name, market }: { token
     }}>
       {points.length ? <svg key={displayedRange} className={styles.svg} viewBox="0 0 800 320" preserveAspectRatio="none" role="img" aria-label={`${name}, ${displayedRange}: ${points.length} recorded prices from ${stamp(points[0].time)} to ${stamp(last!.time)} UTC.`}>
 
-        <path className={styles.line} d={path} vectorEffect="non-scaling-stroke" />
+        {observingPool ? coordinates.map((point, index) =>
+          <circle key={points[index].time} className={styles.point} cx={point.x} cy={point.y} r="3" />)
+          : <path className={styles.line} d={path} vectorEffect="non-scaling-stroke" />}
         {selected ? <circle className={styles.point} cx={selected.x} cy={selected.y} r="4" /> : null}
       </svg> : chart && hasLastPrice ? <svg className={styles.svg} viewBox="0 0 800 320" preserveAspectRatio="none" role="img" aria-label={`${name}: last known ${valueLabel.toLowerCase()}. No trades in this period.`}>
         <path className={styles.line} d="M16,160 L784,160" vectorEffect="non-scaling-stroke" />
