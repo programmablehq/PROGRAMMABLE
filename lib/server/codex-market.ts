@@ -3,6 +3,7 @@ import { unstable_cache } from "next/cache";
 import { CODEX_CHART_RANGES, marketAddress, marketPool, marketNumber, marketObject, parseCodexBars, type CodexChart, type CodexChartRange } from "@/lib/market/codex";
 import type { RobinhoodCoinMarket } from "@/lib/robinhood-presentation";
 import { readBoundedUtf8BodyV1 } from "./custom-launch/bounded-utf8-body-v1";
+import { geckoMarketEnabled, readGeckoMarkets, readGeckoChart } from "./geckoterminal-market";
 
 const endpoint = "https://graph.codex.io/graphql";
 // Explore refreshes can happen every 30 seconds. Keep provider observations
@@ -192,7 +193,7 @@ async function readMarketBatch(identities: readonly Identity[], chainId: number)
 /** Only enrich identities supplied by the verified launch catalog. No provider token becomes a launch. */
 export async function readCodexMarkets(tokens: readonly Identity[], chainId = 4663, options: { universe?: readonly Identity[] } = {}): Promise<Map<string, RobinhoodCoinMarket>> {
   if (![1, 4663, 8453, 999, 99901].includes(chainId) || tokens.some(token => !marketAddress.test(token.tokenAddress) || !marketPool.test(token.poolId))) throw new Error("Invalid market request");
-  if (!process.env.CODEX_API_KEY?.trim() || tokens.length === 0) return new Map();
+  if (tokens.length === 0 || (!process.env.CODEX_API_KEY?.trim() && !geckoMarketEnabled(chainId))) return new Map();
   const universe = options.universe ?? tokens;
   if (universe.length > 10_000 || universe.some(token => !marketAddress.test(token.tokenAddress) || !marketPool.test(token.poolId))) throw new Error("Invalid market universe");
   const requested = new Set(tokens.map(token => token.tokenAddress.toLowerCase()));
@@ -203,6 +204,9 @@ export async function readCodexMarkets(tokens: readonly Identity[], chainId = 46
     poolsByToken.set(address, pool);
   }
   const identities = [...poolsByToken].map(([tokenAddress, poolId]) => ({ tokenAddress, poolId }));
+  if (geckoMarketEnabled(chainId) && (!process.env.CODEX_API_KEY?.trim() || Date.now() < providerRetryAt)) {
+    return readGeckoMarkets(tokens, chainId);
+  }
   const result = new Map<string, RobinhoodCoinMarket>();
   // One HTTP request for token stats and exact-pool liquidity per 100 verified
   // identities. Bucket membership is stable across catalog growth, so adding
@@ -283,6 +287,10 @@ export async function readCodexMarkets(tokens: readonly Identity[], chainId = 46
       if (bucket.some(token => requested.has(token.tokenAddress))) await readBucket(bucket);
     }
   }));
+  if (geckoMarketEnabled(chainId)) {
+    const missing = tokens.filter(token => !result.has(token.tokenAddress.toLowerCase()));
+    for (const [address, market] of await readGeckoMarkets(missing, chainId)) result.set(address, market);
+  }
   return new Map([...result].filter(([address]) => requested.has(address)));
 }
 
@@ -318,16 +326,21 @@ function currentChart(chart: CodexChart) {
   return Number.isFinite(age) && age >= 0 && age <= 180_000;
 }
 
-export async function readCodexChart(address: string, chainId: number, range: CodexChartRange): Promise<CodexChart> {
+export async function readCodexChart(address: string, chainId: number, range: CodexChartRange, poolId?: string | null): Promise<CodexChart> {
   if (!marketAddress.test(address) || ![1, 4663, 8453, 999, 99901].includes(chainId) || !Object.hasOwn(CODEX_CHART_RANGES, range)) throw new Error("Invalid chart request");
   const normalized = address.toLowerCase();
-  return sharedRead(`chart:${chainId}:${normalized}:${range}`, async () => {
-    const cached = await cachedChart(normalized, chainId, range);
-    // Next can return an old observation while revalidating in the background.
-    // Once it exceeds our display limit, join that source read instead of
-    // returning 503 for data that is already being refreshed.
-    const chart = currentChart(cached) ? cached : await freshChart(normalized, chainId, range);
-    if (!currentChart(chart)) throw new Error("Market data unavailable");
-    return chart;
-  });
+  const fallback = poolId && marketPool.test(poolId) && geckoMarketEnabled(chainId) ? poolId : null;
+  if (fallback && (!process.env.CODEX_API_KEY?.trim() || Date.now() < providerRetryAt)) return readGeckoChart(normalized, chainId, fallback, range);
+  try {
+    return await sharedRead(`chart:${chainId}:${normalized}:${range}`, async () => {
+      const cached = await cachedChart(normalized, chainId, range);
+      // Join the source read when Next's background refresh exceeds the display age.
+      const chart = currentChart(cached) ? cached : await freshChart(normalized, chainId, range);
+      if (!currentChart(chart)) throw new Error("Market data unavailable");
+      return chart;
+    });
+  } catch (error) {
+    if (fallback) return readGeckoChart(normalized, chainId, fallback, range);
+    throw error;
+  }
 }

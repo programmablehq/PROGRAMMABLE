@@ -143,7 +143,7 @@ describe("profile selected public Robinhood API contract", () => {
       "ready means each saved source has reached its finalized cursor; syncing means an admitted source is still catching up;",
     );
     const serialized = JSON.stringify(previous);
-    const sources = '"enum":["codex","dexscreener","uniswap-v4"]';
+    const sources = '"enum":["codex","dexscreener","uniswap-v4","geckoterminal"]';
     expect(serialized).toContain(sources);
     // Only the explicitly normalized website observations may differ from the historical launch contract.
     const historical = serialized.replace(sources, '"enum":["dexscreener","uniswap-v4"]');

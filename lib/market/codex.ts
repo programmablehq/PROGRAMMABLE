@@ -6,7 +6,7 @@ export const CODEX_CHART_RANGES = {
 } as const;
 export type CodexChartRange = keyof typeof CODEX_CHART_RANGES;
 export type CodexPricePoint = { time: number; price: number };
-export type CodexChart = { tokenAddress: string; chainId: number; range: CodexChartRange; points: CodexPricePoint[]; observedAt: string; source: "codex" };
+export type CodexChart = { tokenAddress: string; chainId: number; range: CodexChartRange; points: CodexPricePoint[]; observedAt: string; source: "codex" | "geckoterminal" };
 export const marketAddress = /^0x[\da-f]{40}$/i;
 export const marketPool = /^0x(?:[\da-f]{40}|[\da-f]{64})$/i;
 export const marketObject = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
