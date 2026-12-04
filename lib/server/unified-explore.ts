@@ -10,13 +10,14 @@ import { readBaseExploreCatalog } from "./base-explore";
 import { readRobinhoodExploreCatalog } from "./robinhood-index/read";
 import { readEthereumUnifiedExploreCatalog } from "./ethereum-explore";
 import { readRobinhoodMarkets, readRobinhoodPresentations } from "./robinhood-presentation";
+import { readBelowExploreFloor } from "./explore-market-visibility";
 import { readCodexMarkets } from "./codex-market";
 import { readCodexTokenMetadata } from "./codex-token-metadata";
 import { mergeCoinMetadata } from "@/lib/coin-metadata";
 import { marketPool } from "@/lib/market/codex";
 import { isRobinhoodModuleSourceKind } from "@/lib/robinhood-launches";
 import { coinValuation, type RobinhoodCoinMarket } from "@/lib/robinhood-presentation";
-import { exploreIdentityKey, exploreQueryMatcher, isListedExploreIdentity, meetsExploreMarketCapMinimum, selectUnifiedExplorePage, type ExploreSearchFields } from "@/lib/unified-explore";
+import { exploreIdentityKey, exploreQueryMatcher, isListedExploreIdentity, selectUnifiedExplorePage, type ExploreSearchFields } from "@/lib/unified-explore";
 import { isPinnedRobinhoodToken } from "@/lib/robinhood-explore-policy";
 import type { ViewChainId } from "@/lib/view-chain";
 import { exploreChainFilter, type RobinhoodExploreFilters } from "@/lib/robinhood-explore-filters";
@@ -197,8 +198,9 @@ export async function readUnifiedLaunches(page = 1, query = "", filters: Robinho
     if (value !== null && Number.isFinite(value) && value >= 0) values.set(identity, value);
   }
   const catalog = [...rhRows, ...ethRows, ...baseRows, ...hyperRows, ...elysiumRows, ...recentRows, ...confirming, ...aiRows];
-  const visible = filters.publicDiscovery
-    ? catalog.filter(row => isListedExploreIdentity(row) && meetsExploreMarketCapMinimum(markets.get(exploreIdentityKey(row))))
+  const belowFloor = filters.publicDiscovery ? readBelowExploreFloor(catalog, markets) : null;
+  const visible = belowFloor
+    ? catalog.filter(row => isListedExploreIdentity(row) && !belowFloor.has(exploreIdentityKey(row)))
     : catalog;
   const selection = selectUnifiedExplorePage(visible, page, query, filters, values, size);
   // Chronological reads outside public Explore need prices only for the selected page.
