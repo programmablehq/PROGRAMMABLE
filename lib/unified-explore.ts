@@ -1,7 +1,6 @@
 import { isDiscoverableRobinhoodToken, isPinnedRobinhoodToken } from "./robinhood-explore-policy";
 import type { RobinhoodExploreFilters } from "./robinhood-explore-filters";
 import { isPublicExploreIdentityV1 } from "./explore-public-visibility";
-import { coinValuation, type RobinhoodCoinMarket } from "./robinhood-presentation";
 import type { ViewChainId } from "./view-chain";
 
 export type UnifiedExploreIdentity = Readonly<{
@@ -47,12 +46,6 @@ export function isListedExploreIdentity(row: Pick<UnifiedExploreIdentity, "chain
   return isPublicExploreIdentityV1(row, row.chainId)
     && (row.chainId !== 4663 || isDiscoverableRobinhoodToken(row.tokenAddress))
     && !INTERNAL_VERIFICATION_LAUNCHES.has(exploreIdentityKey(row));
-}
-
-export function meetsExploreMarketCapMinimum(market: RobinhoodCoinMarket | undefined) {
-  // A fully diluted valuation below the floor also bounds the circulating cap.
-  const valuation = coinValuation(market).value;
-  return valuation === null || valuation >= EXPLORE_MIN_MARKET_CAP_USD;
 }
 
 export type ExploreSearchFields = Pick<UnifiedExploreIdentity, "name" | "symbol" | "tokenAddress" | "hookAddress">;
