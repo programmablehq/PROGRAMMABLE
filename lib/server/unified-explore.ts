@@ -16,7 +16,7 @@ import { mergeCoinMetadata } from "@/lib/coin-metadata";
 import { marketPool } from "@/lib/market/codex";
 import { isRobinhoodModuleSourceKind } from "@/lib/robinhood-launches";
 import { coinValuation, type RobinhoodCoinMarket } from "@/lib/robinhood-presentation";
-import { exploreIdentityKey, exploreQueryMatcher, selectUnifiedExplorePage, type ExploreSearchFields } from "@/lib/unified-explore";
+import { exploreIdentityKey, exploreQueryMatcher, isListedExploreIdentity, meetsExploreMarketCapMinimum, selectUnifiedExplorePage, type ExploreSearchFields } from "@/lib/unified-explore";
 import { isPinnedRobinhoodToken } from "@/lib/robinhood-explore-policy";
 import type { ViewChainId } from "@/lib/view-chain";
 import { exploreChainFilter, type RobinhoodExploreFilters } from "@/lib/robinhood-explore-filters";
@@ -43,7 +43,7 @@ const readers = {
 };
 
 /** Verified launch identities with shared Codex market batches and one global ranking. */
-export async function readUnifiedLaunches(page = 1, query = "", filters: RobinhoodExploreFilters = { sort: "highest", mode: "all" },
+export async function readUnifiedLaunches(page = 1, query = "", filters: RobinhoodExploreFilters & { publicDiscovery?: true } = { sort: "highest", mode: "all" },
   size: 6 | 8 | 10 | 50 = 10, dependencies: Omit<typeof readers, "base" | "hyperevm" | "elysium"> & Partial<Pick<typeof readers, "base" | "hyperevm" | "elysium">> = readers, account?: string) {
   const owner = account?.toLowerCase();
   if (owner && !/^0x[0-9a-f]{40}$/.test(owner)) throw new Error("Invalid profile account");
@@ -51,12 +51,13 @@ export async function readUnifiedLaunches(page = 1, query = "", filters: Robinho
   const owned = (creator: string | undefined) => !owner || creator?.toLowerCase() === owner;
   const requestedChain = exploreChainFilter(filters);
   const wants = (chainId: 1 | 4663 | 8453 | 999 | 99901) => requestedChain === "all" || requestedChain === chainId;
-  const marketRanked = ["highest", "lowest", "activity"].includes(filters.sort);
+  const needsCatalogMarkets = filters.publicDiscovery || ["highest", "lowest", "activity"].includes(filters.sort);
   const matchesQuery = exploreQueryMatcher(query);
-  async function readRankedMarkets<T extends ExploreSearchFields>(rows: readonly T[], chainId: ViewChainId,
+  async function readCatalogMarkets<T extends ExploreSearchFields>(rows: readonly T[], chainId: ViewChainId,
     read: (requested: T[]) => Promise<Map<string, RobinhoodCoinMarket>>) {
-    const requested = marketRanked ? rows.filter(row => matchesQuery(row)
-      || (!filters.matchesOnly && isPinnedRobinhoodToken(row.tokenAddress, chainId))) : [];
+    const requested = needsCatalogMarkets ? rows.filter(row =>
+      (!filters.publicDiscovery || isListedExploreIdentity({ chainId, tokenAddress: row.tokenAddress }))
+      && (matchesQuery(row) || (!filters.matchesOnly && isPinnedRobinhoodToken(row.tokenAddress, chainId)))) : [];
     return requested.length ? read(requested).catch(() => new Map<string, RobinhoodCoinMarket>()) : new Map<string, RobinhoodCoinMarket>();
   }
   type MarketIdentity = Parameters<typeof readCodexMarkets>[0][number];
@@ -110,15 +111,15 @@ export async function readUnifiedLaunches(page = 1, query = "", filters: Robinho
     return readRecentFoundationLaunches(indexed).catch(() => []);
   }) : Promise.resolve([]);
   const [[rh, rhMarkets], [eth, ethMarkets], [base, baseMarkets], [hyperevm, hyperMarkets], [elysium, elysiumMarkets]] = await Promise.all([
-    catalogs[0].then(async catalog => [catalog, await readRankedMarkets(catalog.items, 4663,
+    catalogs[0].then(async catalog => [catalog, await readCatalogMarkets(catalog.items, 4663,
       rows => dependencies.robinhoodMarkets(rows, universes.get(4663)))] as const),
-    catalogs[1].then(async catalog => [catalog, await readRankedMarkets(catalog.entries, 1,
+    catalogs[1].then(async catalog => [catalog, await readCatalogMarkets(catalog.entries, 1,
       rows => dependencies.ethereumMarkets(rows, 1, universes.get(1)))] as const),
-    catalogs[2].then(async catalog => [catalog, await readRankedMarkets(catalog.items, 8453,
+    catalogs[2].then(async catalog => [catalog, await readCatalogMarkets(catalog.items, 8453,
       rows => dependencies.ethereumMarkets(rows, 8453, universes.get(8453)))] as const),
-    catalogs[3].then(async catalog => [catalog, await readRankedMarkets(catalog.items, 999,
+    catalogs[3].then(async catalog => [catalog, await readCatalogMarkets(catalog.items, 999,
       rows => dependencies.ethereumMarkets(rows, 999, universes.get(999)))] as const),
-    catalogs[4].then(async catalog => [catalog, await readRankedMarkets(catalog.items, 99901,
+    catalogs[4].then(async catalog => [catalog, await readCatalogMarkets(catalog.items, 99901,
       rows => dependencies.ethereumMarkets(rows, 99901, universes.get(99901)))] as const),
   ]);
   const ai = await aiRead;
@@ -179,10 +180,10 @@ export async function readUnifiedLaunches(page = 1, query = "", filters: Robinho
   // the historical catalog catches up. Membership still comes from receipts.
   const fresh = [...recentRows, ...confirming, ...aiRows];
   await Promise.all(([1, 4663] as const).map(async chainId => {
-    if (!marketRanked || !wants(chainId)) return;
+    if (!needsCatalogMarkets || !wants(chainId)) return;
     const rows = fresh.filter(row => row.chainId === chainId && typeof row.poolId === "string" && marketPool.test(row.poolId));
     if (!rows.length) return;
-    const values = await readRankedMarkets(rows, chainId, requested => chainId === 1
+    const values = await readCatalogMarkets(rows, chainId, requested => chainId === 1
       ? dependencies.ethereumMarkets(requested as { tokenAddress: string; poolId: string }[], 1, universeFor(1, rows))
       : dependencies.robinhoodMarkets(requested as (typeof rhRows)[number][], universeFor(4663, rows)));
     for (const row of rows) {
@@ -195,11 +196,13 @@ export async function readUnifiedLaunches(page = 1, query = "", filters: Robinho
     const value = filters.sort === "activity" ? market.volume24hUsd : coinValuation(market).value;
     if (value !== null && Number.isFinite(value) && value >= 0) values.set(identity, value);
   }
-  const selection = selectUnifiedExplorePage<(typeof rhRows)[number] | (typeof ethRows)[number] | (typeof baseRows)[number] | (typeof hyperRows)[number] | (typeof elysiumRows)[number] | (typeof recentRows)[number] | (typeof confirming)[number] | (typeof aiRows)[number]>(
-    [...rhRows, ...ethRows, ...baseRows, ...hyperRows, ...elysiumRows, ...recentRows, ...confirming, ...aiRows], page, query, filters, values, size);
-  // Chronological order and text matching depend only on the saved launch
-  // catalog. Pay for market data only after that page has been selected.
-  if (!marketRanked) {
+  const catalog = [...rhRows, ...ethRows, ...baseRows, ...hyperRows, ...elysiumRows, ...recentRows, ...confirming, ...aiRows];
+  const visible = filters.publicDiscovery
+    ? catalog.filter(row => isListedExploreIdentity(row) && meetsExploreMarketCapMinimum(markets.get(exploreIdentityKey(row))))
+    : catalog;
+  const selection = selectUnifiedExplorePage(visible, page, query, filters, values, size);
+  // Chronological reads outside public Explore need prices only for the selected page.
+  if (!needsCatalogMarkets) {
     const selected = new Set(selection.items.map(exploreIdentityKey));
     await Promise.all(([1, 4663, 8453, 999, 99901] as const).map(async chainId => {
       if (!wants(chainId)) return;
